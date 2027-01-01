@@ -55,11 +55,11 @@ export function Sidebar({ view, version, onNewChat, onDeleted }: Props) {
 
   return (
     <div className="flex h-full flex-col bg-side">
-      <header className="flex h-14 shrink-0 items-center gap-2 px-5 text-xl font-medium tracking-tight">
+      <header className="flex h-14 shrink-0 items-center gap-2 border-b border-line px-5 text-xl font-medium tracking-tight">
         <Mascot size={30} />
         Kubelore
       </header>
-      <nav aria-label="Main" className="px-2">
+      <nav aria-label="Main" className="px-2 pt-3">
         <button type="button" onClick={onNewChat} className={`w-full ${item}`}>
           <Icon name="plus" />
           New chat

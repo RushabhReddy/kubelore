@@ -9,8 +9,7 @@ import { Icon } from "./Icon";
 import { Mascot } from "./Mascot";
 
 const item = "flex min-h-11 items-center gap-2.5 rounded-md px-3 text-sm transition-colors hover:bg-hover";
-// The amber line marks where you are
-const current = "bg-hover shadow-[inset_2px_0_0_var(--mark)]";
+const current = "bg-hover font-medium";
 
 type Props = {
   view: View;
@@ -55,7 +54,7 @@ export function Sidebar({ view, version, onNewChat, onDeleted }: Props) {
   const practising = view.name === "practice" || view.name === "task";
 
   return (
-    <div className="night flex h-full flex-col bg-bg text-ink">
+    <div className="flex h-full flex-col bg-side">
       <header className="flex h-14 shrink-0 items-center gap-2 px-5 text-xl font-medium tracking-tight">
         <Mascot size={30} />
         Kubelore

@@ -2,13 +2,14 @@
 
 :root {
   color-scheme: light;
-  --bg: #f5f6fb;
+  --bg: #ffffff;
   --surface: #ffffff; /* panels and boxes */
-  --hover: #e8eaf5;
-  --line: #d8dbea;
-  --field: #7b819c; /* input borders: at least 3:1 against the background */
-  --ink: #14172b;
-  --muted: #555b76;
+  --side: #f7f7f9; /* the menu */
+  --hover: #eeeef3;
+  --line: #e4e4ea;
+  --field: #85879a; /* input borders: at least 3:1 against the background */
+  --ink: #17181f;
+  --muted: #5d5f6e;
   --accent: #4a3cc4;
   --on-accent: #ffffff;
   --mark: #e0930f; /* the owl's beak */
@@ -19,16 +20,16 @@
   --success: #1a6b3c;
 }
 
-/* Night colours: the menu and all code, and everything in dark mode */
+/* Dark colours: all code, and everything in dark mode */
 .night {
   color-scheme: dark;
-  --bg: #0c0e19;
-  --surface: #171a2c;
-  --hover: #23273f;
-  --line: #2c314d;
-  --field: #747b9c;
-  --ink: #e8eaf6;
-  --muted: #a2a8c6;
+  --bg: #131419;
+  --surface: #1c1d24;
+  --hover: #282a33;
+  --line: #30323d;
+  --field: #747787;
+  --ink: #ececf1;
+  --muted: #a5a7b5;
   --accent: #b3a8ff;
   --on-accent: #17123d;
   --mark: #f5a524;
@@ -40,13 +41,14 @@
 @media (prefers-color-scheme: dark) {
   :root {
     color-scheme: dark;
-    --bg: #10121f;
-    --surface: #171a2c;
-    --hover: #23273f;
-    --line: #2c314d;
-    --field: #747b9c;
-    --ink: #e8eaf6;
-    --muted: #a2a8c6;
+    --bg: #131419;
+    --side: #191a20;
+    --surface: #1c1d24;
+    --hover: #282a33;
+    --line: #30323d;
+    --field: #747787;
+    --ink: #ececf1;
+    --muted: #a5a7b5;
     --accent: #b3a8ff;
     --on-accent: #17123d;
     --mark: #f5a524;
@@ -59,6 +61,7 @@
 
 @theme inline {
   --color-bg: var(--bg);
+  --color-side: var(--side);
   --color-surface: var(--surface);
   --color-hover: var(--hover);
   --color-line: var(--line);
@@ -116,29 +119,6 @@
 @keyframes reveal {
   from { opacity: 0; }
 }
-/* Home screen: stops after about 4 seconds, and plays again on hover */
-@keyframes tilt {
-  0%, 100% { transform: rotate(0); }
-  20%, 45% { transform: rotate(-10deg); }
-  65%, 85% { transform: rotate(8deg); }
-}
-@keyframes blink {
-  0%, 44%, 52%, 90%, 98%, 100% { scale: 1 1; }
-  48%, 94% { scale: 1 0.1; }
-}
-@keyframes flap {
-  0%, 100% { transform: rotate(0); }
-  25%, 75% { transform: rotate(16deg); }
-  50% { transform: rotate(-3deg); }
-}
-.home-mascot svg { transform-origin: 50% 85%; animation: tilt 2s ease-in-out 400ms; }
-.home-mascot .wing { transform-origin: 14px 30px; animation: flap 800ms ease-in-out 2.5s; }
-.home-mascot .mascot-eyes {
-  transform-origin: 32px 26px;
-  animation: blink 2.6s ease-in-out 1.4s;
-}
-.home-mascot svg:hover .wing { animation: flap 800ms ease-in-out 1ms; }
-
 /* While an answer is being prepared */
 @keyframes sniff {
   0%, 100% { transform: translateY(0) rotate(0); }
@@ -167,8 +147,7 @@
 .reveal { animation: reveal 250ms ease-out backwards; }
 
 @media (prefers-reduced-motion: reduce) {
-  .looking, .reveal, .thinking-mascot, .home-mascot svg, .home-mascot .wing, .home-mascot .mascot-eyes { animation: none; }
-  .home-mascot svg:hover .wing { animation: none; }
+  .looking, .reveal, .thinking-mascot { animation: none; }
   .thinking-text { background: none; color: var(--muted); animation: none; }
 }
 

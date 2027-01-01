@@ -4,16 +4,16 @@ import { useEffect, useRef, useState } from "react";
 import { askQuestion, loadChat, newId } from "@/chat/client";
 import type { Turn } from "@/chat/types";
 import { Composer } from "./Composer";
-import { Mascot } from "./Mascot";
+import { Icon } from "./Icon";
 import { Message } from "./Message";
-import { PracticeCard } from "./PracticeCard";
 import { TurnView } from "./TurnView";
 
+/** Each puts an example in the box, to send or to change first. */
 const starters = [
-  ["Understand", "What's the difference between a Deployment and a StatefulSet?"],
-  ["Fix", "My Pod is stuck in CrashLoopBackOff. How do I find out why?"],
-  ["Create", "Write a Deployment for nginx with 3 copies and health checks"],
-  ["Practise", "Quiz me on Kubernetes Services"],
+  { icon: "book", label: "Explain", text: "What's the difference between a Deployment and a StatefulSet?" },
+  { icon: "wrench", label: "Fix a problem", text: "My Pod is stuck in CrashLoopBackOff. How do I find out why?" },
+  { icon: "file", label: "Write YAML", text: "Write a Deployment for nginx with 3 copies and health checks" },
+  { icon: "quiz", label: "Quiz me", text: "Quiz me on Kubernetes Services" },
 ] as const;
 
 type Props = {
@@ -29,6 +29,7 @@ type Props = {
 export function Chat({ id: chatId, first, onStart, onSaved, onNewChat }: Props) {
   const [turns, setTurns] = useState<Turn[]>([]);
   const [failed, setFailed] = useState("");
+  const [draft, setDraft] = useState({ text: "" });
   const threadId = useRef("");
   const request = useRef<AbortController | null>(null);
   const thread = useRef<HTMLDivElement>(null);
@@ -108,14 +109,12 @@ export function Chat({ id: chatId, first, onStart, onSaved, onNewChat }: Props) 
   }
 
   const composer = (
-    <Composer busy={busy} followUp={turns.length > 0} onSend={ask} onStop={() => request.current?.abort()} />
+    <Composer draft={draft} busy={busy} followUp={turns.length > 0} onSend={ask} onStop={() => request.current?.abort()} />
   );
 
   const disclaimer = (
-    <p className={`shrink-0 text-xs text-muted ${turns.length > 0 ? "mx-auto w-full max-w-3xl px-4 py-2.5 sm:px-8" : ""}`}>
-      {turns.length > 0
-        ? "Likely passwords and keys are hidden, but not every one. Check answers before you use them."
-        : "Your messages go to online AI services. Likely passwords and keys are hidden first, but not every one, so check before you paste. Check answers too."}
+    <p className="mx-auto w-full max-w-3xl shrink-0 px-4 py-3 text-center text-xs text-muted text-balance sm:px-8">
+      Messages go to online AI services. Likely passwords are hidden first, but check before you paste, and check answers.
     </p>
   );
 
@@ -125,35 +124,28 @@ export function Chat({ id: chatId, first, onStart, onSaved, onNewChat }: Props) 
       {turns.length === 0 && chatId ? (
         <Message text={failed} />
       ) : turns.length === 0 ? (
-        <main className="min-h-0 flex-1 overflow-y-auto">
-          <div className="mx-auto max-w-3xl px-4 pt-8 pb-10 sm:px-8 lg:pt-[11vh]">
-            <div className="mb-6 flex items-center gap-4">
-              <div className="home-mascot">
-                <Mascot size={64} />
-              </div>
-              <div>
-                <h1 className="text-2xl font-semibold tracking-tight text-balance sm:text-3xl">What are you working on?</h1>
-                <p className="mt-1 text-muted">Ask about Kubernetes, find a problem, or get YAML that’s been checked.</p>
-              </div>
-            </div>
+        <main className="flex min-h-0 flex-1 flex-col overflow-y-auto px-4 sm:px-8">
+          <div className="mx-auto my-auto w-full max-w-2xl py-8">
+            <h1 className="mb-6 text-center text-2xl font-semibold tracking-tight text-balance sm:text-[1.75rem]">
+              What are you working on?
+            </h1>
             {composer}
-            <ul className="mt-6 border-t border-line">
-              {starters.map(([label, text]) => (
-                <li key={text} className="border-b border-line">
+            <ul aria-label="Examples" className="mt-4 flex flex-wrap justify-center gap-2">
+              {starters.map(({ icon, label, text }) => (
+                <li key={label}>
                   <button
                     type="button"
-                    onClick={() => ask(text)}
-                    className="flex min-h-12 w-full flex-col gap-x-4 px-2 py-2.5 text-left transition-colors hover:bg-hover sm:flex-row sm:items-baseline"
+                    onClick={() => setDraft({ text })}
+                    className="flex min-h-11 items-center gap-2 rounded-md border border-line px-3.5 text-sm text-muted transition-colors hover:bg-hover hover:text-ink"
                   >
-                    <span className="w-24 shrink-0 font-mono text-sm text-accent">{label}</span>
-                    <span>{text}</span>
+                    <Icon name={icon} size={16} />
+                    {label}
                   </button>
                 </li>
               ))}
             </ul>
-            <PracticeCard />
-            <div className="mt-6">{disclaimer}</div>
           </div>
+          {disclaimer}
         </main>
       ) : (
         <main className="flex min-h-0 flex-1 flex-col">

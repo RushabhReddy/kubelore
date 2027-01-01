@@ -4,13 +4,15 @@ import { useEffect, useRef, useState } from "react";
 import { Icon } from "./Icon";
 
 type Props = {
+  /** An example to put in the box. */
+  draft: { text: string };
   busy: boolean;
   followUp: boolean;
   onSend: (text: string) => void;
   onStop: () => void;
 };
 
-export function Composer({ busy, followUp, onSend, onStop }: Props) {
+export function Composer({ draft, busy, followUp, onSend, onStop }: Props) {
   const [text, setText] = useState("");
   const input = useRef<HTMLTextAreaElement>(null);
 
@@ -18,6 +20,12 @@ export function Composer({ busy, followUp, onSend, onStop }: Props) {
     // Not on phones, where the keyboard would cover the answer
     if (matchMedia("(pointer: fine)").matches) input.current?.focus();
   }, []);
+
+  useEffect(() => {
+    if (!draft.text) return;
+    setText(draft.text);
+    input.current?.focus();
+  }, [draft]);
 
   useEffect(() => {
     const el = input.current;
@@ -39,11 +47,11 @@ export function Composer({ busy, followUp, onSend, onStop }: Props) {
         e.preventDefault();
         submit();
       }}
-      className={`flex gap-2 rounded-lg border border-field bg-surface p-2 transition-colors has-[textarea:focus]:border-accent has-[textarea:focus]:ring-1 has-[textarea:focus]:ring-accent ${followUp ? "items-end" : "flex-col"}`}
+      className={`flex gap-2 rounded-lg border border-field bg-surface p-2 transition-colors has-[textarea:focus]:border-accent has-[textarea:focus]:ring-1 has-[textarea:focus]:ring-accent ${followUp ? "items-end" : "flex-col shadow-sm"}`}
     >
       <textarea
         ref={input}
-        rows={followUp ? 1 : 3}
+        rows={followUp ? 1 : 2}
         maxLength={8000}
         value={text}
         onChange={(e) => setText(e.target.value)}
@@ -57,26 +65,20 @@ export function Composer({ busy, followUp, onSend, onStop }: Props) {
         placeholder={followUp ? "Ask a follow-up" : "Ask a question, or paste an error or YAML"}
         className="max-h-[200px] min-w-0 flex-1 resize-none bg-transparent px-2 py-2.5 leading-6 outline-none placeholder:text-muted"
       />
-      <div className="flex items-center justify-end gap-4">
-        {!followUp && (
-          <p className="mr-auto hidden px-2 text-sm text-muted sm:block">
-            <kbd className="font-mono">Enter</kbd> to send, <kbd className="font-mono">Shift + Enter</kbd> for a new line
-          </p>
-        )}
+      <div className="flex justify-end">
         {busy ? (
-          <button key="stop" type="button" onClick={onStop} className="flex min-h-11 items-center gap-2 rounded-md bg-ink px-4 text-sm font-medium text-bg">
+          <button key="stop" type="button" onClick={onStop} aria-label="Stop" className="grid size-11 place-items-center rounded-md bg-ink text-bg">
             <Icon name="stop" />
-            Stop
           </button>
         ) : (
           <button
             key="send"
             type="submit"
             disabled={!text.trim()}
-            className="flex min-h-11 items-center gap-2 rounded-md bg-accent px-4 text-sm font-medium text-on-accent transition-colors disabled:bg-hover disabled:text-muted"
+            aria-label="Send"
+            className="grid size-11 place-items-center rounded-md bg-accent text-on-accent transition-colors disabled:bg-hover disabled:text-muted"
           >
             <Icon name="send" />
-            Send
           </button>
         )}
       </div>

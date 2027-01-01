@@ -13,8 +13,8 @@ export const metadata: Metadata = {
 // Matches --bg, so a phone's browser bar blends in
 export const viewport: Viewport = {
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#f5f6fb" },
-    { media: "(prefers-color-scheme: dark)", color: "#10121f" },
+    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
+    { media: "(prefers-color-scheme: dark)", color: "#131419" },
   ],
 };
 

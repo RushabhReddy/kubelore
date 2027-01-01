@@ -43,12 +43,12 @@ export function Shell() {
 
   return (
     <div className="flex h-dvh">
-      <div className="hidden w-64 shrink-0 lg:block">{sidebar}</div>
+      <div className="hidden w-64 shrink-0 border-r border-line lg:block">{sidebar}</div>
       <dialog
         ref={menu}
         aria-label="Menu"
         onClick={(e) => e.target === e.currentTarget && e.currentTarget.close()}
-        className="menu night m-0 h-dvh max-h-none w-72 max-w-[85vw] bg-surface text-ink backdrop:bg-black/40"
+        className="menu m-0 h-dvh max-h-none w-72 max-w-[85vw] bg-side text-ink backdrop:bg-black/40"
       >
         {sidebar}
         <button type="button" aria-label="Close menu" onClick={() => menu.current?.close()} className={`absolute top-1.5 right-1.5 ${round}`}>

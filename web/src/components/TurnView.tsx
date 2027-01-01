@@ -96,11 +96,11 @@ export function TurnView({ turn, isLast, onRetry, onNewChat, onAsk }: Props) {
   const { result } = turn;
   return (
     <article className="scroll-mt-6 space-y-4 last:min-h-[calc(100dvh-12.5rem)] lg:last:min-h-[calc(100dvh-9rem)]">
-      <h2 tabIndex={turn.question.length > 400 ? 0 : undefined} className={`max-h-48 overflow-y-auto border-l-2 border-mark pl-4 whitespace-pre-wrap [overflow-wrap:anywhere] ${turn.question.includes("\n") ? "font-mono text-sm leading-6" : "text-xl leading-7 font-semibold"}`}>
+      <h2 tabIndex={turn.question.length > 400 ? 0 : undefined} className={`ml-auto max-h-48 w-fit max-w-[85%] overflow-y-auto rounded-lg bg-hover px-4 py-2.5 leading-6 whitespace-pre-wrap [overflow-wrap:anywhere] ${turn.question.includes("\n") ? "font-mono text-sm leading-6" : ""}`}>
         {turn.question}
       </h2>
       {turn.hidden && (
-        <p role="status" className="pl-4.5 text-sm text-muted">
+        <p role="status" className="text-right text-sm text-muted">
           {turn.hidden === 1 ? "1 secret was" : `${turn.hidden} secrets were`} hidden before sending
         </p>
       )}

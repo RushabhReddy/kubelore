@@ -1,0 +1,60 @@
+# For your own computer. Only the website is reachable, and only from this computer.
+x-safe: &safe
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: [ALL]
+
+services:
+  web:
+    <<: *safe
+    build: ./web
+    ports: ["127.0.0.1:3100:3000"]
+    environment:
+      API_URL: http://api:8000
+    depends_on:
+      api: { condition: service_healthy }
+    restart: unless-stopped
+
+  api:
+    <<: *safe
+    build: ./api
+    environment:
+      POSTGRES_URL: postgresql://kubelore:${POSTGRES_PASSWORD:?Add it to .env}@postgres:5432/kubelore
+      GROQ_API_KEY: ${GROQ_API_KEY:?Add it to .env}
+      GOOGLE_API_KEY: ${GOOGLE_API_KEY:?Add it to .env}
+    depends_on:
+      data: { condition: service_completed_successfully }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/ready', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
+      start_interval: 2s
+    restart: unless-stopped
+
+  # Fills the database, then stops
+  data:
+    <<: *safe
+    build: ./data
+    environment:
+      POSTGRES_URL: postgresql://kubelore:${POSTGRES_PASSWORD:?Add it to .env}@postgres:5432/kubelore
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  postgres:
+    image: pgvector/pgvector:0.8.1-pg17
+    environment:
+      POSTGRES_USER: kubelore
+      POSTGRES_DB: kubelore
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Add it to .env}
+    volumes: ["postgres:/var/lib/postgresql/data"]
+    healthcheck:
+      # Over the network, because the first start runs a temporary server without it
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U kubelore"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+volumes:
+  postgres:

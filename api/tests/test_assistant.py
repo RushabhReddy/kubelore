@@ -1,0 +1,80 @@
+import pytest
+
+from kubelore import assistant
+from kubelore.assistant import Plan, Quiz, QuizQuestion, link_sources
+from kubelore.llm import NoAnswer
+
+DOCS = [{"source": "docs", "title": f"Page {i}", "heading": "", "author": "", "url": f"https://x/{i}", "content": "text"}
+        for i in (1, 2, 3)]
+VALID = {"status": "valid", "problems": []}
+INVALID = {"status": "invalid", "problems": ["replicas: wrong type"]}
+
+
+@pytest.fixture
+def run(monkeypatch):
+    """Runs a question with a stand-in database, and the AI's replies given in order."""
+    def start(replies, checks=(), question="question"):
+        replies, checks, seen = iter(replies), iter(checks), {"prompts": []}
+
+        def ask(model, messages, **options):
+            seen["prompts"].append(messages)
+            reply = next(replies)
+            if isinstance(reply, Exception):
+                raise reply
+            return reply
+
+        monkeypatch.setattr(assistant, "ask", ask)
+        monkeypatch.setattr(assistant, "check", lambda text: next(checks))
+        monkeypatch.setattr(assistant.db, "history", lambda thread: [])
+        monkeypatch.setattr(assistant.db, "search", lambda text, limits: seen.update(limits=limits) or DOCS)
+        monkeypatch.setattr(assistant.db, "save", lambda *saved: seen.update(saved=saved) or "id")
+        return list(assistant.respond(question, "thread"))[-1], seen
+    return start
+
+
+def test_source_numbers_become_links_outside_code():
+    text, sources = link_sources("Use this [3]. And [1][3], not [9].\n```yaml\nargs: [1]\n```\n`a[2]`", DOCS)
+    assert text == ("Use this [\\[1\\]](https://x/3). And [\\[2\\]](https://x/1)[\\[1\\]](https://x/3), not .\n"
+                    "```yaml\nargs: [1]\n```\n`a[2]`")
+    assert [s["url"] for s in sources] == ["https://x/3", "https://x/1"]
+
+
+def test_other_subjects_are_not_searched(run):
+    last, seen = run([Plan(kind="other", reply="Hi!", search="")])
+    assert last["answer"] == "Hi!"
+    assert "limits" not in seen
+
+
+def test_problems_are_looked_up_in_every_source(run):
+    last, seen = run([Plan(kind="problem", reply="", search="crash"), "Because of memory [1]."])
+    assert set(seen["limits"]) == {"docs", "stackoverflow", "failure"}
+    assert last["sources"][0]["url"] == "https://x/1"
+
+
+def test_invalid_yaml_is_corrected(run):
+    last, _ = run([Plan(kind="yaml", reply="", search="x"), "```yaml\nbad\n```", "```yaml\ngood\n```"], [INVALID, VALID])
+    assert "good" in last["answer"]
+    assert last["checks"] == [VALID]
+
+
+@pytest.mark.parametrize("second", ["No file this time", NoAnswer()])
+def test_a_failed_correction_shows_the_first_answer_with_its_problem(run, second):
+    last, _ = run([Plan(kind="yaml", reply="", search="x"), "```yaml\nbad\n```", second], [INVALID])
+    assert "bad" in last["answer"]
+    assert last["checks"] == [INVALID]
+
+
+def test_pasted_yaml_is_checked_before_answering(run):
+    question = "Why doesn't this work?\napiVersion: v1\nkind: Pod"
+    _, seen = run([Plan(kind="problem", reply="", search="x"), "Fix it."], [INVALID], question)
+    assert "replicas: wrong type" in seen["prompts"][1][-1]["content"]
+    assert seen["saved"][1] == question
+
+
+def test_broken_quiz_questions_are_left_out(run):
+    good = QuizQuestion(question="q", options=["a", "b", "c", "d"], answer=2, explanation="e", source=1)
+    broken = [good.model_copy(update=change) for change in
+              ({"options": ["a", "b"]}, {"options": ["a", "a", "b", "c"]}, {"answer": 4}, {"source": 0})]
+    last, _ = run([Plan(kind="quiz", reply="", search="pods"), Quiz(questions=[good, *broken])])
+    assert len(last["quiz"]) == 1
+    assert last["quiz"][0]["source"]["url"] == "https://x/1"

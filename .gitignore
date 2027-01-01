@@ -1,0 +1,19 @@
+.env
+*.env
+__pycache__/
+.venv/
+.pytest_cache/
+.ruff_cache/
+node_modules/
+.next/
+next-env.d.ts
+*.tsbuildinfo
+# Helm and Terraform, for later steps
+*.tgz
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+kubeconfig*
+data/downloads/
+data/index/

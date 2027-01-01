@@ -1,0 +1,44 @@
+from uuid import uuid4
+
+import pytest
+from fastapi.testclient import TestClient
+
+from kubelore import app as api
+
+# Not used as a context manager, so the startup code that needs a database doesn't run
+client = TestClient(api.app)
+
+
+def test_health_works_without_a_database():
+    assert client.get("/health").status_code == 200
+
+
+@pytest.mark.parametrize(("ready", "code"), [(True, 200), (False, 503)])
+def test_ready(monkeypatch, ready, code):
+    monkeypatch.setattr(api.db, "is_ready", lambda: ready)
+    assert client.get("/ready").status_code == code
+
+
+@pytest.mark.parametrize("body", [
+    {"question": "", "thread_id": "t"}, {"question": "a" * 8001, "thread_id": "t"},
+    {"question": "hi", "thread_id": "t" * 65}, {"question": "hi"},
+])
+def test_bad_questions_are_rejected(body):
+    assert client.post("/chat", json=body).status_code == 422
+
+
+def test_errors_are_reported_without_details(monkeypatch, caplog):
+    def fail(*_):
+        raise RuntimeError("secret text")
+        yield
+    monkeypatch.setattr(api, "respond", fail)
+    response = client.post("/chat", json={"question": "hi", "thread_id": "t"})
+    assert response.text == 'data: {"type": "error"}\n\n'
+    assert "secret text" not in caplog.text
+
+
+@pytest.mark.parametrize(("found", "code"), [(True, 204), (False, 404)])
+def test_feedback(monkeypatch, found, code):
+    monkeypatch.setattr(api.db, "rate", lambda *_: found)
+    assert client.post("/feedback", json={"answer_id": str(uuid4()), "score": 1}).status_code == code
+    assert client.post("/feedback", json={"answer_id": "x", "score": 1}).status_code == 422

@@ -1,0 +1,58 @@
+# Kubelore
+
+An AI assistant for Kubernetes. Ask it to explain something, paste an error or a broken file, get YAML that's been checked, or practise with a quiz.
+
+Every answer is based on real sources and links to them:
+
+| Source | Passages | Used for |
+|---|---|---|
+| [Kubernetes documentation](https://kubernetes.io/docs/) for 1.38 | 7,788 | The facts |
+| [Stack Overflow questions](https://huggingface.co/datasets/mcipriano/stackoverflow-kubernetes-questions), up to 2023 | 29,000 | Real problems and fixes |
+| [Failing Pods](https://huggingface.co/datasets/Sandeshparjanya/k8s-pod-failure-rca) with events and logs | 1,422 | Recognising a failure |
+
+## How it works
+
+```
+Browser → web (Next.js) → api (FastAPI) → Postgres with pgvector
+                              ├→ Groq, or Gemini when Groq is busy
+                              └→ kubeconform
+data (runs once) → fills Postgres
+```
+
+1. A small model works out what you need: an explanation, a fix, a file or a quiz.
+2. The API searches by meaning and by exact words, and combines the results.
+3. A larger model answers from what was found, and numbers its sources.
+4. YAML is checked against the official Kubernetes schemas. If there's a mistake, the model gets one chance to correct it. You always see the result of the check.
+
+The check covers the structure of a file. It can't tell if an image exists, or if a file suits your cluster.
+
+## Run it
+
+You need Docker, [uv](https://docs.astral.sh/uv/), and free keys from [Groq](https://console.groq.com/keys) and [Google AI Studio](https://aistudio.google.com/apikey).
+
+```bash
+cp env.example .env        # add your keys and a database password
+./data/prepare.sh          # once; takes about an hour on a laptop
+docker compose up -d --build
+```
+
+Open http://localhost:3100.
+
+## Privacy
+
+Messages are sent to Groq or Google to be answered, and kept in your own database. Don't paste passwords, keys or private logs.
+
+## Tests
+
+```bash
+cd api && uv run --group test pytest
+cd data && uv run --group test --group build pytest
+cd web && npm ci && npm run typecheck && npm test
+```
+
+## Credits
+
+- Kubernetes documentation: The Kubernetes Authors, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+- Stack Overflow content: its authors, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), collected by mcipriano
+- Failing Pods: Sandesh Parjanya, Apache 2.0
+- Schemas: [kubernetes-json-schema](https://github.com/yannh/kubernetes-json-schema)

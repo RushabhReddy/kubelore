@@ -1,0 +1,5 @@
+*
+!index
+!load.py
+!pyproject.toml
+!uv.lock

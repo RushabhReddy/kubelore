@@ -1,0 +1,23 @@
+[project]
+name = "kubelore-data"
+version = "0.1.0"
+description = "Prepares and loads what Kubelore can search"
+requires-python = ">=3.12"
+dependencies = ["numpy>=2.0.0", "psycopg[binary]>=3.3.3"]
+
+[dependency-groups]
+# Only to prepare the data, not to load it
+build = ["fastembed>=0.7.3", "pyarrow>=20.0.0"]
+test = ["pytest>=8.4.0", "ruff>=0.14.0"]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 110
+
+[tool.ruff.lint.isort]
+known-first-party = ["docs", "stackoverflow", "failures", "build", "load"]

@@ -9,6 +9,7 @@ from pydantic import BaseModel
 from kubelore import db, prompts
 from kubelore.config import config
 from kubelore.llm import NoAnswer, ask
+from kubelore.secrets import hide_secrets
 from kubelore.validate import check, pasted_yaml, yaml_blocks
 
 logger = logging.getLogger(__name__)
@@ -97,6 +98,10 @@ def problems_in(checks: list[dict]) -> list[str]:
 
 def respond(question: str, thread_id: str, owner: str):
     """Yields progress steps, then the final answer."""
+    # Before anything else, so that secrets are neither saved nor sent to an AI service
+    question, hidden = hide_secrets(question)
+    if hidden:
+        yield {"type": "hidden", "count": hidden, "question": question}
     earlier = [{"role": m["role"], "content": m["content"][:3000]} for m in db.history(thread_id)]
     messages = [*earlier, {"role": "user", "content": question}]
     db.start(thread_id, question, owner)

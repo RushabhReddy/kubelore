@@ -10,6 +10,7 @@ export async function askQuestion(
   question: string,
   threadId: string,
   onStep: (step: string) => void,
+  onHidden: (question: string, count: number) => void,
   signal: AbortSignal,
 ): Promise<FinalAnswer> {
   const response = await fetch("/api/chat", {
@@ -34,6 +35,7 @@ export async function askQuestion(
       if (!line.startsWith("data: ")) continue;
       const event = JSON.parse(line.slice(6));
       if (event.type === "step") onStep(event.text);
+      if (event.type === "hidden") onHidden(event.question, event.count);
       if (event.type === "final") return event;
       if (event.type === "error") throw new Error("The AI services are busy or not working. Please try again in a minute.");
     }

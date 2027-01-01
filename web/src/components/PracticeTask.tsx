@@ -8,7 +8,7 @@ import type { Marked, TaskDetails } from "@/chat/types";
 import { CodeBlock } from "./CodeBlock";
 import { Message } from "./Message";
 
-const button = "min-h-11 rounded-full border border-line px-4 text-sm transition-colors hover:bg-surface";
+const button = "min-h-11 rounded-md border border-line px-4 text-sm transition-colors hover:bg-hover";
 
 /** Text from a task, which can have `code` in it. */
 function Inline({ text }: { text: string }) {
@@ -64,14 +64,24 @@ export function PracticeTask({ id, onAsk }: { id: string; onAsk: (question: stri
 
   return (
     <main className="min-h-0 flex-1 overflow-y-auto">
-      <div className="mx-auto max-w-2xl px-4 pt-2 pb-16 lg:pt-8">
+      <div className="mx-auto max-w-3xl px-4 pt-3 pb-16 sm:px-8 xl:max-w-6xl">
         <Link href="/practice" className="inline-flex min-h-11 items-center text-sm text-muted hover:text-ink">← All tasks</Link>
-        <h1 className="mt-1 text-2xl font-medium tracking-tight text-balance">{task.title}</h1>
+        {/* Side by side on a wide screen, so the task stays in view while you write */}
+        <div className="grid items-start gap-x-10 xl:grid-cols-[2fr_3fr]">
+          <div className="xl:sticky xl:top-3">
+        <h1 className="mt-1 text-2xl font-semibold tracking-tight text-balance">{task.title}</h1>
         <p className="mt-1 mb-5 text-sm text-muted">{task.domain} · about {task.minutes} minutes</p>
         <Inline text={task.task} />
-
+        <p className="mt-4 text-sm">
+          <a href={task.docs} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center text-accent underline underline-offset-3">
+            Read about it in the Kubernetes docs
+          </a>
+          <span className="text-muted">, which you can also use in the real exam.</span>
+        </p>
+          </div>
+          <div>
         <form
-          className="mt-6"
+          className="mt-6 xl:mt-1"
           onSubmit={(e) => {
             e.preventDefault();
             run(async () => setMarked(await markAnswer(id, answer)));
@@ -99,10 +109,10 @@ export function PracticeTask({ id, onAsk }: { id: string; onAsk: (question: stri
               const spaces = line.match(/^ */)?.[0] ?? "";
               if (spaces && document.execCommand("insertText", false, `\n${spaces}`)) e.preventDefault();
             }}
-            className="mt-2 block w-full resize-y rounded-2xl border border-field bg-surface p-4 font-mono text-base leading-6 outline-none placeholder:text-muted focus:border-accent focus:ring-1 focus:ring-accent sm:text-sm sm:leading-6"
+            className="night mt-2 block w-full resize-y rounded-lg border border-field bg-surface p-4 text-ink font-mono text-base leading-6 outline-none placeholder:text-muted focus:border-accent focus:ring-1 focus:ring-accent sm:text-sm sm:leading-6"
           />
           <div className="mt-3 flex flex-wrap gap-2">
-            <button type="submit" disabled={busy || !answer.trim()} className="min-h-11 rounded-full bg-accent px-5 text-sm font-medium text-on-accent disabled:bg-surface disabled:text-muted">
+            <button type="submit" disabled={busy || !answer.trim()} className="min-h-11 rounded-md bg-accent px-5 text-sm font-medium text-on-accent disabled:bg-hover disabled:text-muted">
               Check my answer
             </button>
             <button type="button" disabled={busy || !answer.trim()} onClick={askForHelp} className={`${button} disabled:text-muted`}>Ask Kubelore</button>
@@ -120,7 +130,7 @@ export function PracticeTask({ id, onAsk }: { id: string; onAsk: (question: stri
         {error && <p role="alert" className="mt-4 text-danger">{error}</p>}
         <div ref={result} role="status" className="scroll-mb-6">
           {marked && (
-            <div className="reveal mt-6 rounded-2xl border border-line p-5">
+            <div className="reveal mt-6 rounded-lg border border-line bg-surface p-5">
               <h2 className={`text-lg font-medium ${marked.passed ? "text-success" : ""}`}>
                 {marked.passed ? "✓ Solved. Well done!" : "Not yet. Here’s what to look at:"}
               </h2>
@@ -141,7 +151,7 @@ export function PracticeTask({ id, onAsk }: { id: string; onAsk: (question: stri
           )}
         </div>
         {marked?.passed && (
-          <Link href={marked.next ? `/practice/${marked.next}` : "/practice"} className="mt-4 flex min-h-11 w-fit items-center rounded-full bg-accent px-5 text-sm font-medium text-on-accent">
+          <Link href={marked.next ? `/practice/${marked.next}` : "/practice"} className="mt-4 flex min-h-11 w-fit items-center rounded-md bg-accent px-5 text-sm font-medium text-on-accent">
             {marked.next ? "Next task" : "All tasks"}
           </Link>
         )}
@@ -152,12 +162,8 @@ export function PracticeTask({ id, onAsk }: { id: string; onAsk: (question: stri
             <p className="mt-3 text-sm text-muted">Yours can look different and still be right. To remember it, start over and write it yourself.</p>
           </section>
         )}
-        <p className="mt-8 text-sm">
-          <a href={task.docs} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center text-accent underline underline-offset-3">
-            Read about it in the Kubernetes docs
-          </a>
-          <span className="text-muted">, which you can also use in the real exam.</span>
-        </p>
+          </div>
+        </div>
       </div>
     </main>
   );

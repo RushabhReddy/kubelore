@@ -11,7 +11,7 @@ import { PracticeHome } from "./PracticeHome";
 import { PracticeTask } from "./PracticeTask";
 import { Sidebar } from "./Sidebar";
 
-const round = "grid size-11 place-items-center rounded-full text-muted transition-colors hover:bg-surface hover:text-ink";
+const round = "grid size-11 place-items-center rounded-md text-muted transition-colors hover:bg-hover hover:text-ink";
 
 /** Everything around the screens, and the screen that belongs to the address. */
 export function Shell() {
@@ -43,12 +43,12 @@ export function Shell() {
 
   return (
     <div className="flex h-dvh">
-      <div className="hidden w-64 shrink-0 border-r border-line lg:block">{sidebar}</div>
+      <div className="hidden w-64 shrink-0 lg:block">{sidebar}</div>
       <dialog
         ref={menu}
         aria-label="Menu"
         onClick={(e) => e.target === e.currentTarget && e.currentTarget.close()}
-        className="menu m-0 h-dvh max-h-none w-72 max-w-[85vw] bg-surface text-ink backdrop:bg-black/40"
+        className="menu night m-0 h-dvh max-h-none w-72 max-w-[85vw] bg-surface text-ink backdrop:bg-black/40"
       >
         {sidebar}
         <button type="button" aria-label="Close menu" onClick={() => menu.current?.close()} className={`absolute top-1.5 right-1.5 ${round}`}>
@@ -56,7 +56,7 @@ export function Shell() {
         </button>
       </dialog>
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex h-14 shrink-0 items-center justify-between px-2 lg:hidden">
+        <header className="flex h-14 shrink-0 items-center justify-between border-b border-line px-2 lg:hidden">
           <button type="button" aria-label="Open menu" onClick={() => menu.current?.showModal()} className={round}>
             <Icon name="menu" size={22} />
           </button>

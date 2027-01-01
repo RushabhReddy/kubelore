@@ -8,7 +8,9 @@ import type { View } from "@/chat/path";
 import { Icon } from "./Icon";
 import { Mascot } from "./Mascot";
 
-const item = "flex min-h-11 items-center gap-2.5 rounded-xl px-3 text-sm transition-colors hover:bg-line/60";
+const item = "flex min-h-11 items-center gap-2.5 rounded-md px-3 text-sm transition-colors hover:bg-hover";
+// The amber line marks where you are
+const current = "bg-hover shadow-[inset_2px_0_0_var(--mark)]";
 
 type Props = {
   view: View;
@@ -53,7 +55,7 @@ export function Sidebar({ view, version, onNewChat, onDeleted }: Props) {
   const practising = view.name === "practice" || view.name === "task";
 
   return (
-    <div className="flex h-full flex-col bg-surface">
+    <div className="night flex h-full flex-col bg-bg text-ink">
       <header className="flex h-14 shrink-0 items-center gap-2 px-5 text-xl font-medium tracking-tight">
         <Mascot size={30} />
         Kubelore
@@ -63,7 +65,7 @@ export function Sidebar({ view, version, onNewChat, onDeleted }: Props) {
           <Icon name="plus" />
           New chat
         </button>
-        <Link href="/practice" aria-current={practising ? "page" : undefined} className={`${item} ${practising ? "bg-line/60 font-medium" : ""}`}>
+        <Link href="/practice" aria-current={practising ? "page" : undefined} className={`${item} ${practising ? current : ""}`}>
           <Icon name="target" />
           CKA practice
         </Link>
@@ -76,10 +78,10 @@ export function Sidebar({ view, version, onNewChat, onDeleted }: Props) {
           onChange={(e) => setWords(e.target.value)}
           aria-label="Search chats"
           placeholder="Search chats"
-          className="min-h-11 w-full rounded-full border border-field bg-bg px-4 text-base outline-none placeholder:text-muted focus:border-accent focus:ring-1 focus:ring-accent sm:text-sm"
+          className="min-h-11 w-full rounded-md border border-field bg-surface px-3 text-base outline-none placeholder:text-muted focus:border-accent focus:ring-1 focus:ring-accent sm:text-sm"
         />
       </search>
-      <nav aria-label="Chats" className="mt-2 min-h-0 flex-1 overflow-y-auto px-2 pb-4">
+      <nav aria-label="Chats" className="mt-3 min-h-0 flex-1 overflow-y-auto px-2 pb-4">
         {error && <p role="alert" className="px-3 py-2 text-sm text-danger">{error}</p>}
         {chats?.length === 0 && !error && (
           <p className="px-3 py-2 text-sm text-muted">{words ? "No chats found." : "Your chats will appear here."}</p>
@@ -87,13 +89,13 @@ export function Sidebar({ view, version, onNewChat, onDeleted }: Props) {
         <ul>
           {chats?.map((chat) =>
             asking === chat.id ? (
-              <li key={chat.id} className="flex min-h-11 items-center gap-1 rounded-xl bg-bg pl-3 text-sm">
+              <li key={chat.id} className="flex min-h-11 items-center gap-1 rounded-md bg-surface pl-3 text-sm">
                 <span className="flex-1">Delete chat?</span>
-                <button type="button" autoFocus onClick={() => setAsking("")} className="min-h-11 rounded-full px-2 text-muted hover:text-ink">Cancel</button>
-                <button type="button" onClick={() => remove(chat.id)} className="min-h-11 rounded-full px-3 font-medium text-danger">Delete</button>
+                <button type="button" autoFocus onClick={() => setAsking("")} className="min-h-11 rounded-md px-2 text-muted hover:text-ink">Cancel</button>
+                <button type="button" onClick={() => remove(chat.id)} className="min-h-11 rounded-md px-3 font-medium text-danger">Delete</button>
               </li>
             ) : (
-              <li key={chat.id} className={`group flex items-center rounded-xl transition-colors hover:bg-line/60 ${open === chat.id ? "bg-line/60" : ""}`}>
+              <li key={chat.id} className={`group flex items-center rounded-md transition-colors hover:bg-hover ${open === chat.id ? current : ""}`}>
                 <Link
                   href={`/c/${chat.id}`}
                   title={chat.title}

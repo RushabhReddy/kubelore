@@ -6,6 +6,7 @@ import type { Turn } from "@/chat/types";
 import { Composer } from "./Composer";
 import { Mascot } from "./Mascot";
 import { Message } from "./Message";
+import { PracticeCard } from "./PracticeCard";
 import { TurnView } from "./TurnView";
 
 const starters = [
@@ -89,6 +90,8 @@ export function Chat({ id: chatId, first, onStart, onSaved, onNewChat }: Props) 
           saved = true;
           update((t) => ({ steps: [...t.steps, step] }));
         },
+        // Shows the question as it was sent
+        (safe, count) => update(() => ({ question: safe, hidden: count })),
         controller.signal,
       );
       update(() => ({ status: "done", result: final }));
@@ -109,10 +112,10 @@ export function Chat({ id: chatId, first, onStart, onSaved, onNewChat }: Props) 
   );
 
   const disclaimer = (
-    <p className="shrink-0 px-4 py-2.5 text-center text-xs text-muted text-balance">
+    <p className={`shrink-0 text-xs text-muted ${turns.length > 0 ? "mx-auto w-full max-w-3xl px-4 py-2.5 sm:px-8" : ""}`}>
       {turns.length > 0
-        ? "Don’t paste passwords or keys. Check answers before you use them."
-        : "Your messages go to online AI services, so don’t paste passwords, keys or private logs. Check answers before you use them."}
+        ? "Likely passwords and keys are hidden, but not every one. Check answers before you use them."
+        : "Your messages go to online AI services. Likely passwords and keys are hidden first, but not every one, so check before you paste. Check answers too."}
     </p>
   );
 
@@ -122,36 +125,42 @@ export function Chat({ id: chatId, first, onStart, onSaved, onNewChat }: Props) 
       {turns.length === 0 && chatId ? (
         <Message text={failed} />
       ) : turns.length === 0 ? (
-        <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col justify-center overflow-y-auto px-4 pb-[12vh]">
-          <div className="home-mascot mb-5 flex justify-center">
-            <Mascot size={96} />
+        <main className="min-h-0 flex-1 overflow-y-auto">
+          <div className="mx-auto max-w-3xl px-4 pt-8 pb-10 sm:px-8 lg:pt-[11vh]">
+            <div className="mb-6 flex items-center gap-4">
+              <div className="home-mascot">
+                <Mascot size={64} />
+              </div>
+              <div>
+                <h1 className="text-2xl font-semibold tracking-tight text-balance sm:text-3xl">What are you working on?</h1>
+                <p className="mt-1 text-muted">Ask about Kubernetes, find a problem, or get YAML that’s been checked.</p>
+              </div>
+            </div>
+            {composer}
+            <ul className="mt-6 border-t border-line">
+              {starters.map(([label, text]) => (
+                <li key={text} className="border-b border-line">
+                  <button
+                    type="button"
+                    onClick={() => ask(text)}
+                    className="flex min-h-12 w-full flex-col gap-x-4 px-2 py-2.5 text-left transition-colors hover:bg-hover sm:flex-row sm:items-baseline"
+                  >
+                    <span className="w-24 shrink-0 font-mono text-sm text-accent">{label}</span>
+                    <span>{text}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+            <PracticeCard />
+            <div className="mt-6">{disclaimer}</div>
           </div>
-          <h1 className="mb-7 text-center text-3xl font-medium tracking-tight text-balance">
-            What are you working on?
-          </h1>
-          {composer}
-          <ul className="mt-5 grid gap-2 sm:grid-cols-2">
-            {starters.map(([label, text]) => (
-              <li key={text}>
-                <button
-                  type="button"
-                  onClick={() => ask(text)}
-                  className="h-full min-h-11 w-full rounded-2xl border border-line px-4 py-3 text-left text-sm text-muted transition-colors hover:bg-surface"
-                >
-                  <span className="block font-medium text-ink">{label}</span>
-                  {text}
-                </button>
-              </li>
-            ))}
-          </ul>
-          <div className="mt-5">{disclaimer}</div>
         </main>
       ) : (
         <main className="flex min-h-0 flex-1 flex-col">
           <h1 className="sr-only">Chat</h1>
           {/* relative keeps the hidden screen-reader text inside, so only this part scrolls */}
           <div className="relative min-h-0 flex-1 overflow-y-auto [mask-image:linear-gradient(to_bottom,#000_calc(100%-1.5rem),transparent)]">
-            <div ref={thread} className="mx-auto max-w-2xl space-y-12 px-4 pt-6 pb-10">
+            <div ref={thread} className="mx-auto max-w-3xl space-y-12 px-4 pt-8 pb-10 sm:px-8">
               {turns.map((turn, i) => (
                 <TurnView
                   key={turn.id}
@@ -164,7 +173,7 @@ export function Chat({ id: chatId, first, onStart, onSaved, onNewChat }: Props) 
               ))}
             </div>
           </div>
-          <div className="mx-auto w-full max-w-2xl shrink-0 px-4">{composer}</div>
+          <div className="mx-auto w-full max-w-3xl shrink-0 px-4 sm:px-8">{composer}</div>
           {disclaimer}
         </main>
       )}

@@ -32,6 +32,8 @@ export type FinalAnswer = {
 export type Turn = {
   id: string;
   question: string;
+  /** How many secrets were hidden in the question. */
+  hidden?: number;
   steps: string[];
   status: "running" | "done" | "error" | "stopped";
   result?: FinalAnswer;

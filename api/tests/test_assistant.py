@@ -65,6 +65,12 @@ def test_problems_are_looked_up_in_every_source(run):
     assert last["sources"][0]["url"] == "https://x/1"
 
 
+def test_secrets_are_neither_saved_nor_sent(run):
+    _, seen = run([Plan(kind="problem", reply="", search="x"), "Fix it."], question="Login fails with DB_PASSWORD=hunter2")
+    assert "hunter2" not in str(seen)
+    assert seen["started"] == "Login fails with DB_PASSWORD=HIDDEN"
+
+
 def test_invalid_yaml_is_corrected(run):
     last, _ = run([Plan(kind="yaml", reply="", search="x"), "```yaml\nbad\n```", "```yaml\ngood\n```"], [INVALID, VALID])
     assert "good" in last["answer"]

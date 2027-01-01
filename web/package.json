@@ -10,7 +10,8 @@
     "test": "node --test"
   },
   "dependencies": {
-    "geist": "^1.10.0",
+    "@fontsource-variable/ibm-plex-sans": "^6.0.3",
+    "@fontsource/ibm-plex-mono": "^6.0.2",
     "next": "^16.5.3",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

@@ -48,7 +48,8 @@ Open http://localhost:3100.
 
 ## Privacy
 
-Messages are sent to Groq or Google to be answered, and kept in your own database. Don't paste passwords, keys or private logs.
+Messages are sent to Groq or Google to be answered, and kept in your own database. Likely passwords, tokens, keys and the
+values in `Secret` files are replaced with `HIDDEN` first. This uses fixed rules, so it can miss some: check before you paste.
 
 ## Tests
 

@@ -4,7 +4,7 @@ import { useState } from "react";
 import type { Check } from "@/chat/types";
 import { fileName } from "@/chat/yaml";
 
-const button = "min-h-11 rounded-full px-3 text-sm text-muted transition-colors hover:bg-bg hover:text-ink";
+const button = "min-h-11 rounded-md px-3 text-sm text-muted transition-colors hover:bg-hover hover:text-ink";
 
 function CheckResult({ check }: { check: Check }) {
   if (check.status === "valid") {
@@ -38,7 +38,7 @@ export function CodeBlock({ text, check }: { text: string; check?: Check }) {
   }
 
   return (
-    <div className="overflow-hidden rounded-2xl border border-line bg-surface">
+    <div className="night overflow-hidden rounded-lg border border-line bg-surface text-ink">
       <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-3 border-b border-line pr-1 pl-4">
         {check ? <CheckResult check={check} /> : <p className="text-sm text-muted">Code</p>}
         <div className="ml-auto flex items-center">

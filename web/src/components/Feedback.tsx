@@ -45,7 +45,7 @@ export function Feedback({ answerId, earlier }: { answerId: string; earlier: 0 |
             aria-pressed={score === value}
             aria-label={value ? "Good answer" : "Bad answer"}
             onClick={() => rate(value)}
-            className={`grid size-11 place-items-center rounded-full transition-colors hover:bg-surface ${score === value ? "text-accent" : ""}`}
+            className={`grid size-11 place-items-center rounded-md transition-colors hover:bg-hover ${score === value ? "text-accent" : ""}`}
           >
             <Icon name={value ? "up" : "down"} />
           </button>
@@ -76,12 +76,12 @@ export function Feedback({ answerId, earlier }: { answerId: string; earlier: 0 |
             onChange={(e) => setComment(e.target.value)}
             aria-label="What went wrong?"
             placeholder="What went wrong?"
-            className="min-w-0 flex-1 rounded-full border border-field bg-bg px-4 py-2 text-base outline-none sm:text-sm placeholder:text-muted focus:border-accent focus:ring-1 focus:ring-accent"
+            className="min-w-0 flex-1 rounded-md border border-field bg-bg px-4 py-2 text-base outline-none sm:text-sm placeholder:text-muted focus:border-accent focus:ring-1 focus:ring-accent"
           />
           <button
             type="submit"
             disabled={sending || !comment.trim()}
-            className="rounded-full border border-line min-h-11 px-4 text-sm transition-colors hover:bg-surface disabled:text-muted"
+            className="rounded-md border border-line min-h-11 px-4 text-sm transition-colors hover:bg-hover disabled:text-muted"
           >
             Send
           </button>

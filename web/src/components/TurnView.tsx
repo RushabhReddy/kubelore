@@ -10,7 +10,7 @@ import { CodeBlock } from "./CodeBlock";
 import { Feedback } from "./Feedback";
 import { Mascot } from "./Mascot";
 import { Quiz } from "./Quiz";
-import { Sources } from "./Sources";
+import { AlsoFound, Sources } from "./Sources";
 
 function Steps({ turn }: { turn: Turn }) {
   const steps = turn.steps;
@@ -95,10 +95,15 @@ type Props = { turn: Turn; isLast: boolean; onRetry: () => void; onNewChat: () =
 export function TurnView({ turn, isLast, onRetry, onNewChat, onAsk }: Props) {
   const { result } = turn;
   return (
-    <article className="scroll-mt-6 space-y-6 last:min-h-[calc(100dvh-12.5rem)] lg:last:min-h-[calc(100dvh-9rem)]">
-      <h2 tabIndex={turn.question.length > 400 ? 0 : undefined} className="ml-auto w-fit max-h-48 max-w-[85%] overflow-y-auto whitespace-pre-wrap rounded-3xl bg-surface px-5 py-2.5 leading-6 [overflow-wrap:anywhere]">
+    <article className="scroll-mt-6 space-y-4 last:min-h-[calc(100dvh-12.5rem)] lg:last:min-h-[calc(100dvh-9rem)]">
+      <h2 tabIndex={turn.question.length > 400 ? 0 : undefined} className={`max-h-48 overflow-y-auto border-l-2 border-mark pl-4 whitespace-pre-wrap [overflow-wrap:anywhere] ${turn.question.includes("\n") ? "font-mono text-sm leading-6" : "text-xl leading-7 font-semibold"}`}>
         {turn.question}
       </h2>
+      {turn.hidden && (
+        <p role="status" className="pl-4.5 text-sm text-muted">
+          {turn.hidden === 1 ? "1 secret was" : `${turn.hidden} secrets were`} hidden before sending
+        </p>
+      )}
       <div>
         <Steps turn={turn} />
         {result && (
@@ -110,7 +115,7 @@ export function TurnView({ turn, isLast, onRetry, onNewChat, onAsk }: Props) {
             >
               {result.quiz.length > 0 && <Quiz questions={result.quiz} canAsk={isLast} onAsk={onAsk} />}
               <Sources title="Sources" items={result.sources} />
-              <Sources title="Also found" items={result.related} />
+              <AlsoFound items={result.related} />
               <Feedback answerId={result.id} earlier={result.score} />
             </div>
           </>
@@ -119,7 +124,7 @@ export function TurnView({ turn, isLast, onRetry, onNewChat, onAsk }: Props) {
           <div className="flex items-center gap-4 text-muted">
             <p>Stopped.</p>
             {isLast && (
-              <button type="button" onClick={onRetry} className="min-h-11 rounded-full border border-line px-4 text-sm transition-colors hover:bg-surface">
+              <button type="button" onClick={onRetry} className="min-h-11 rounded-md border border-line px-4 text-sm transition-colors hover:bg-hover">
                 Try again
               </button>
             )}
@@ -130,10 +135,10 @@ export function TurnView({ turn, isLast, onRetry, onNewChat, onAsk }: Props) {
             <p className="text-danger">{turn.error}</p>
             {isLast && (
               <div className="mt-3 flex gap-2 text-sm">
-                <button type="button" onClick={onRetry} className="min-h-11 rounded-full border border-line px-4 transition-colors hover:bg-surface">
+                <button type="button" onClick={onRetry} className="min-h-11 rounded-md border border-line px-4 transition-colors hover:bg-hover">
                   Try again
                 </button>
-                <button type="button" onClick={onNewChat} className="min-h-11 rounded-full px-4 text-muted transition-colors hover:bg-surface">
+                <button type="button" onClick={onNewChat} className="min-h-11 rounded-md px-4 text-muted transition-colors hover:bg-hover">
                   Start a new chat
                 </button>
               </div>

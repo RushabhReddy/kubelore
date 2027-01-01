@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { isOwnRequest } from "../src/chat/guard.ts";
+import { isOwnRequest, siteOf } from "../src/chat/guard.ts";
 
 const ask = (headers, host) => isOwnRequest(new Headers({ host: "localhost:3100", ...headers }), host);
 
@@ -25,4 +25,10 @@ test("a name that points at this computer isn't enough", () => {
 test("online, only the site's own name works", () => {
   assert.ok(ask({ host: "kubelore.example.com", origin: "https://kubelore.example.com" }, "kubelore.example.com"));
   assert.ok(!ask({}, "kubelore.example.com"));
+});
+
+test("the address for GitHub to return to can't be made up", () => {
+  const headers = new Headers({ host: "localhost:3100" });
+  assert.equal(siteOf(headers, ""), "http://localhost:3100");
+  assert.equal(siteOf(headers, "kubelore.example.com"), "https://kubelore.example.com");
 });

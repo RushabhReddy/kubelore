@@ -1,5 +1,6 @@
+import { ownerOf } from "@/auth/visitor";
 import { API_URL } from "@/chat/backend";
-import { createLimiter, visitorOf } from "@/chat/limit";
+import { createLimiter } from "@/chat/limit";
 
 export const dynamic = "force-dynamic";
 
@@ -8,11 +9,13 @@ const allow = createLimiter({ perMinute: 10, perDay: 40, totalPerDay: 300 });
 
 // Proxied so the browser never needs the backend's address and CORS isn't involved.
 export async function POST(request: Request) {
-  if (!allow(visitorOf(request))) return new Response("Too many questions", { status: 429 });
+  const owner = ownerOf(request);
+  if (!owner) return new Response("Sign in first", { status: 401 });
+  if (!allow(owner)) return new Response("Too many questions", { status: 429 });
   try {
     const upstream = await fetch(`${API_URL}/chat`, {
       method: "POST",
-      headers: { "Content-Type": "application/json", Accept: "text/event-stream" },
+      headers: { "Content-Type": "application/json", "X-Owner": owner, Accept: "text/event-stream" },
       body: await request.text(),
       signal: request.signal,
     });

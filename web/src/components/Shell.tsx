@@ -14,7 +14,7 @@ import { Sidebar } from "./Sidebar";
 const round = "grid size-11 place-items-center rounded-md text-muted transition-colors hover:bg-hover hover:text-ink";
 
 /** Everything around the screens, and the screen that belongs to the address. */
-export function Shell() {
+export function Shell({ userName }: { userName?: string }) {
   const path = usePathname();
   const router = useRouter();
   const view = viewOf(path);
@@ -36,6 +36,7 @@ export function Shell() {
     <Sidebar
       view={view}
       version={version}
+      userName={userName}
       onNewChat={() => newChat()}
       onDeleted={(id) => view.name === "chat" && view.id === id && newChat()}
     />

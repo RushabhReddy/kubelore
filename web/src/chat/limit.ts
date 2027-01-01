@@ -24,8 +24,3 @@ export function createLimiter({ perMinute, perDay, totalPerDay }: Limits) {
     return true;
   };
 }
-
-// The proxy in front adds the real address last. Anything before it can be made up by the visitor.
-export function visitorOf(request: Request) {
-  return request.headers.get("x-forwarded-for")?.split(",").at(-1)?.trim() || "unknown";
-}

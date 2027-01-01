@@ -1,5 +1,6 @@
+import { ownerOf } from "@/auth/visitor";
 import { API_URL } from "@/chat/backend";
-import { createLimiter, visitorOf } from "@/chat/limit";
+import { createLimiter } from "@/chat/limit";
 
 export const dynamic = "force-dynamic";
 
@@ -10,11 +11,13 @@ const known = /^(chats(\/[A-Za-z0-9-]{1,64})?|practice(\/[a-z0-9-]{1,64}(\/solut
 async function forward(request: Request, { params }: { params: Promise<{ path: string[] }> }) {
   const path = (await params).path.join("/");
   if (!known.test(path)) return new Response("Not found", { status: 404 });
-  if (!allow(visitorOf(request))) return new Response("Too many requests", { status: 429 });
+  const owner = ownerOf(request);
+  if (!owner) return new Response("Sign in first", { status: 401 });
+  if (!allow(owner)) return new Response("Too many requests", { status: 429 });
   try {
     const upstream = await fetch(`${API_URL}/${path}${new URL(request.url).search}`, {
       method: request.method,
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", "X-Owner": owner },
       body: request.method === "POST" ? await request.text() : undefined,
     });
     return new Response(upstream.status === 204 ? null : upstream.body, {

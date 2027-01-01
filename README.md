@@ -15,8 +15,7 @@ Every answer is based on real sources and links to them:
 - **Chat** that explains, finds problems and writes checked YAML. Chats are saved, and you can search and delete them.
 - **CKA practice**: 23 original hands-on tasks, weighted like the exam. You write the YAML, and fixed rules mark it, not AI. Each
   task has a tested solution, and Kubelore suggests what to practise next.
-
-There's no login yet, so everyone who can open Kubelore sees the same chats. **Don't put it online before adding one.**
+- **Login** with GitHub, so everyone has their own chats, progress and daily limit. It's optional on your own computer.
 
 ## How it works
 
@@ -64,7 +63,21 @@ cp env.example .env        # add your keys and a database password
 docker compose up -d --build
 ```
 
-Open http://localhost:3100. Requests from other websites are refused. If you use another address, set `SITE_HOST` in `.env`.
+Open http://localhost:3100. Requests from other websites are refused.
+
+### Login
+
+Without these settings there's no login, and everything belongs to one person. To turn it on:
+
+1. Create an [OAuth app](https://github.com/settings/applications/new) on GitHub, with `http://localhost:3100` as its homepage
+   and `http://localhost:3100/auth/callback` as its callback address.
+2. Put its `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET` in `.env`, and a `SESSION_SECRET` from `openssl rand -hex 32`.
+3. Run `docker compose up -d`.
+
+For a public address, set `SITE_HOST` too, and use https. Kubelore refuses to work on a public address without a login.
+
+Anyone with a GitHub account can sign in. Kubelore asks GitHub for the public profile only, and doesn't keep the access it
+gets. It remembers who you are for 7 days in a signed cookie. To sign everyone out at once, change `SESSION_SECRET`.
 
 ## Privacy
 

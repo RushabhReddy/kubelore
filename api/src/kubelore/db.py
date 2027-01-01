@@ -192,10 +192,10 @@ def save_attempt(task_id: str, answer: str, passed: bool, owner: str):
                            (owner, task_id, answer, passed))
 
 
-def rate(answer_id: str, score: int | None, comment: str) -> bool:
+def rate(answer_id: str, score: int | None, comment: str, owner: str) -> bool:
     with pool.connection() as connection:
         return connection.execute(
             "UPDATE messages SET score = coalesce(%s, score), comment = coalesce(nullif(%s, ''), comment) "
-            "WHERE id = %s AND role = 'assistant'",
-            (score, comment, answer_id),
+            "WHERE id = %s AND role = 'assistant' AND thread_id IN (SELECT id FROM chats WHERE owner = %s)",
+            (score, comment, answer_id, owner),
         ).rowcount == 1

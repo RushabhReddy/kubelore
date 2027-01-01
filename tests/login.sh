@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+# Checks the login of a running Kubelore from the outside. GitHub itself isn't used.
+# It saves practice attempts, so only use it on a test copy. SESSION_SECRET has to be the same as Kubelore's.
+# Usage: SESSION_SECRET=... tests/login.sh http://localhost:3100
+set -euo pipefail
+site=$1
+
+check() { # name, command...
+  if "${@:2}" >/dev/null; then echo "ok    $1"; else echo "FAIL  $1"; exit 1; fi
+}
+status() { curl -s -o /dev/null -w '%{http_code}' "$@"; }
+encode() { basenc --base64url -w0 | tr -d =; }
+session() { # id, secret, milliseconds until it ends
+  local text
+  text=$(printf '{"id":%s,"name":"user%s","until":%s}' "$1" "$1" $(($(date +%s) * 1000 + $3)) | encode)
+  echo "kubelore-session=$text.$(printf %s "$text" | openssl dgst -sha256 -hmac "$2" -binary | encode)"
+}
+one=$(session 1 "$SESSION_SECRET" 60000)
+two=$(session 2 "$SESSION_SECRET" 60000)
+task="$site/api/practice/role"
+answer='{"answer": "kind: Role"}'
+
+check "visitors are asked to sign in" grep -q "Sign in with GitHub" <<<"$(curl -sSf "$site/")"
+for path in chats chats/x practice practice/role practice/role/solution; do
+  check "visitors can't read $path" test "$(status "$site/api/$path")" = 401
+done
+for path in chat feedback practice/role; do
+  check "visitors can't send to $path" test "$(status -d '{}' "$site/api/$path")" = 401
+done
+check "visitors can't say who they are" test "$(status -H 'X-Owner: github:1' "$site/api/chats")" = 401
+check "a made-up session is refused" test "$(status -b "$(session 1 wrong 60000)" "$site/api/chats")" = 401
+check "an old session is refused" test "$(status -b "$(session 1 "$SESSION_SECRET" -1000)" "$site/api/chats")" = 401
+
+check "someone signed in sees their name" grep -q "user1" <<<"$(curl -sSf -b "$one" "$site/")"
+check "they can save an answer" curl -sSf -b "$one" -H 'Content-Type: application/json' -d "$answer" "$task"
+check "they get it back" jq -e '.answer == "kind: Role"' <<<"$(curl -sSf -b "$one" "$task")"
+check "someone else doesn't see it" jq -e '.answer == null' <<<"$(curl -sSf -b "$two" -H 'X-Owner: github:1' "$task")"
+
+start=$(curl -sS -o /dev/null -D - "$site/auth/login")
+check "signing in goes to GitHub" grep -qi '^location: https://github.com/login/oauth/authorize?.*state=.*code_challenge=' <<<"$start"
+check "scripts can't read the cookies" grep -qi '^set-cookie: .*HttpOnly; SameSite=Lax' <<<"$start"
+back=$(curl -sS -o /dev/null -D - -b "kubelore-signing-in=a.b" "$site/auth/callback?code=x&state=other")
+check "an answer for another browser is refused" grep -qi '^location: /?signin=failed' <<<"$back"
+check "and nobody is signed in" test -z "$(grep -i 'kubelore-session' <<<"$back")"
+check "other websites can't sign you out" test "$(status -X POST -H 'Origin: https://example.com' "$site/auth/logout")" = 403
+check "signing out works" grep -qi 'kubelore-session=; .*Max-Age=0' <<<"$(curl -sS -D - -X POST "$site/auth/logout")"

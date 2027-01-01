@@ -12,7 +12,10 @@ services:
     ports: ["127.0.0.1:3100:3000"]
     environment:
       API_URL: http://api:8000
-      SITE_HOST: ${SITE_HOST:-} # Only when it isn't localhost, such as kubelore.example.com
+      SITE_HOST: ${SITE_HOST:-} # Only when it isn't localhost, such as kubelore.example.com. Needs https and a login.
+      GITHUB_CLIENT_ID: ${GITHUB_CLIENT_ID:-}
+      GITHUB_CLIENT_SECRET: ${GITHUB_CLIENT_SECRET:-}
+      SESSION_SECRET: ${SESSION_SECRET:-}
     depends_on:
       api: { condition: service_healthy }
     healthcheck:

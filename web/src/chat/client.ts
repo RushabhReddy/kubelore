@@ -1,5 +1,7 @@
 import type { ChatInfo, FinalAnswer, Marked, Practice, TaskDetails, Turn } from "./types";
 
+const SIGNED_OUT = "You’ve been signed out. Reload the page to sign in again.";
+
 export function newId() {
   // crypto.randomUUID is unavailable over plain http on a LAN address.
   const bytes = crypto.getRandomValues(new Uint8Array(16));
@@ -19,6 +21,7 @@ export async function askQuestion(
     body: JSON.stringify({ question, thread_id: threadId }),
     signal,
   });
+  if (response.status === 401) throw new Error(SIGNED_OUT);
   if (response.status === 502) throw new Error("Can’t reach the assistant. Check that the API is running.");
   if (response.status === 429) throw new Error("That’s a lot of questions. Please try again later.");
   if (response.status === 422) throw new Error("That message is too long. Paste only the part with the error.");
@@ -55,10 +58,19 @@ export async function sendFeedback(answerId: string, score: 0 | 1 | null, commen
 /** For everything except chatting: saved chats and practice. */
 async function call<T>(path: string, options?: RequestInit): Promise<T> {
   const response = await fetch(`/api/${path}`, options).catch(() => null);
+  if (response?.status === 401) throw new Error(SIGNED_OUT);
   if (response?.status === 404) throw new Error("This page doesn’t exist, or it was deleted.");
   if (response?.status === 422) throw new Error("That’s too long, or empty.");
   if (!response?.ok) throw new Error("Can’t reach Kubelore. Check that it’s running, then try again.");
   return response.status === 204 ? (undefined as T) : response.json();
+}
+
+export async function signOut() {
+  const response = await fetch("/auth/logout", { method: "POST" }).catch(() => null);
+  if (!response?.ok) throw new Error("Couldn’t sign out. Please try again.");
+  // The next person on this computer shouldn't see unfinished answers
+  try { localStorage.clear(); } catch { /* Storage is turned off */ }
+  window.location.assign("/");
 }
 
 export const listChats = (words: string) => call<ChatInfo[]>(`chats?words=${encodeURIComponent(words)}`);

@@ -85,7 +85,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - name: Check the scripts
-        run: shellcheck data/prepare.sh tests/smoke.sh
+        run: shellcheck data/prepare.sh tests/*.sh
       - name: Look for unsafe settings
         run: docker run --rm -v "$PWD:/src:ro" -w /src "$TRIVY" config --exit-code 1 --severity HIGH,CRITICAL .
       - name: Look for leaked secrets in every commit
@@ -155,5 +155,10 @@ jobs:
         run: tests/smoke.sh http://localhost:3100
       - name: Mark every practice task with the real validator
         run: docker compose exec -T api python - < api/evals/practice.py
+      - name: Turn on the login and try to get around it
+        run: |
+          export GITHUB_CLIENT_ID=test GITHUB_CLIENT_SECRET=test SESSION_SECRET=only-for-this-test-only-for-this-test
+          docker compose up -d --no-build --wait --wait-timeout 60 web
+          tests/login.sh http://localhost:3100
       - if: failure()
         run: docker compose logs --tail 100

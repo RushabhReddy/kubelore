@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { deleteChat, listChats } from "@/chat/client";
+import { deleteChat, listChats, signOut } from "@/chat/client";
 import type { ChatInfo } from "@/chat/types";
 import type { View } from "@/chat/path";
 import { Icon } from "./Icon";
@@ -15,11 +15,13 @@ type Props = {
   view: View;
   /** Changes when a chat was added. */
   version: number;
+  /** Missing when there is no login. */
+  userName?: string;
   onNewChat: () => void;
   onDeleted: (id: string) => void;
 };
 
-export function Sidebar({ view, version, onNewChat, onDeleted }: Props) {
+export function Sidebar({ view, version, userName, onNewChat, onDeleted }: Props) {
   const [chats, setChats] = useState<ChatInfo[] | null>(null);
   const [words, setWords] = useState("");
   const [asking, setAsking] = useState("");
@@ -116,6 +118,18 @@ export function Sidebar({ view, version, onNewChat, onDeleted }: Props) {
           )}
         </ul>
       </nav>
+      {userName && (
+        <footer className="flex shrink-0 items-center gap-2 border-t border-line py-1.5 pr-2 pl-5 text-sm">
+          <span title={userName} className="min-w-0 flex-1 truncate">{userName}</span>
+          <button
+            type="button"
+            onClick={() => signOut().catch((problem: Error) => setError(problem.message))}
+            className="min-h-11 shrink-0 rounded-md px-3 text-muted transition-colors hover:bg-hover hover:text-ink"
+          >
+            Sign out
+          </button>
+        </footer>
+      )}
     </div>
   );
 }

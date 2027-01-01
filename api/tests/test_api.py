@@ -6,7 +6,7 @@ from fastapi.testclient import TestClient
 from kubelore import app as api
 
 # Not used as a context manager, so the startup code that needs a database doesn't run
-client = TestClient(api.app)
+client = TestClient(api.app, headers={"X-Owner": "local"})
 
 
 def test_health_works_without_a_database():
@@ -80,3 +80,18 @@ def test_secrets_in_feedback_are_hidden(monkeypatch):
 def test_half_an_emoji_is_refused():
     response = client.post("/practice/role", content=b'{"answer": "\\ud83d"}', headers={"Content-Type": "application/json"})
     assert response.status_code == 422
+
+
+@pytest.mark.parametrize("owner", [None, "", "github:", "github:1 OR 1", "someone"])
+def test_requests_need_an_owner(owner):
+    visitor = TestClient(api.app, headers={"X-Owner": owner} if owner is not None else {})
+    for path in ("/chats", "/chats/mine", "/practice", "/practice/role"):
+        assert visitor.get(path).status_code == 422
+    assert visitor.post("/chat", json={"question": "hi", "thread_id": "t"}).status_code == 422
+    assert visitor.post("/feedback", json={"answer_id": str(uuid4()), "score": 1}).status_code == 422
+
+
+def test_everyone_gets_their_own(monkeypatch):
+    monkeypatch.setattr(api.db, "chats", lambda owner, words: [owner])
+    for owner in ("github:1", "github:2"):
+        assert client.get("/chats", headers={"X-Owner": owner}).json() == [owner]

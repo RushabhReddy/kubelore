@@ -95,3 +95,11 @@ def test_everyone_gets_their_own(monkeypatch):
     monkeypatch.setattr(api.db, "chats", lambda owner, words: [owner])
     for owner in ("github:1", "github:2"):
         assert client.get("/chats", headers={"X-Owner": owner}).json() == [owner]
+
+
+def test_every_route_asks_whose_it_is():
+    open_to_all = {"/health", "/ready"}
+    for path, methods in api.app.openapi()["paths"].items():
+        for method in methods.values():
+            needs_owner = any(p["name"] == "X-Owner" and p["required"] for p in method.get("parameters", []))
+            assert needs_owner or path in open_to_all, path

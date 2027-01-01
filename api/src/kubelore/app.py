@@ -142,5 +142,5 @@ def mark_task(task: Task, body: Attempt, owner: Owner):
 
 
 @app.get("/practice/{task_id}/solution")
-def read_solution(task: Task):
+def read_solution(task: Task, _: Owner):
     return {"solution": task["solution"]}

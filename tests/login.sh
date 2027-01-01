@@ -39,6 +39,8 @@ check "someone else doesn't see it" jq -e '.answer == null' <<<"$(curl -sSf -b "
 start=$(curl -sS -o /dev/null -D - "$site/auth/login")
 check "signing in goes to GitHub" grep -qi '^location: https://github.com/login/oauth/authorize?.*state=.*code_challenge=' <<<"$start"
 check "scripts can't read the cookies" grep -qi '^set-cookie: .*HttpOnly; SameSite=Lax' <<<"$start"
+other=$(curl -sS -o /dev/null -D - -H 'Host: 127.0.0.1:3100' "$site/auth/login")
+check "the other name for this computer leads to the right one" grep -qi '^location: http://localhost:3100/' <<<"$other"
 back=$(curl -sS -o /dev/null -D - -b "kubelore-signing-in=a.b" "$site/auth/callback?code=x&state=other")
 check "an answer for another browser is refused" grep -qi '^location: /?signin=failed' <<<"$back"
 check "and nobody is signed in" test -z "$(grep -i 'kubelore-session' <<<"$back")"

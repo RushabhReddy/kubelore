@@ -1,14 +1,14 @@
 import json
 import logging
 from contextlib import asynccontextmanager
-from typing import Literal
+from typing import Annotated, Literal
 from uuid import UUID
 
-from fastapi import FastAPI, HTTPException, Response
+from fastapi import Depends, FastAPI, HTTPException, Query, Response
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
-from kubelore import db
+from kubelore import db, practice
 from kubelore.assistant import respond
 from kubelore.embeddings import model
 
@@ -26,6 +26,10 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="Kubelore", lifespan=lifespan)
+
+# Everything belongs to this one person until there's a login. Don't put Kubelore online before that:
+# every visitor would see the same chats.
+OWNER = "local"
 
 
 class Question(BaseModel):
@@ -58,7 +62,7 @@ def ready(response: Response):
 def chat(body: Question):
     def events():
         try:
-            for event in respond(body.question, body.thread_id):
+            for event in respond(body.question, body.thread_id, OWNER):
                 yield f"data: {json.dumps(event)}\n\n"
         except Exception as error:  # noqa: BLE001 (people must always get a reply)
             # Only the kind of error: details could hold what someone pasted.
@@ -72,3 +76,58 @@ def chat(body: Question):
 def feedback(body: Feedback):
     if not db.rate(str(body.answer_id), body.score, body.comment.strip()):
         raise HTTPException(404)
+
+
+@app.get("/chats")
+def list_chats(words: str = Query(default="", max_length=100)):
+    return db.chats(OWNER, words.strip())
+
+
+@app.get("/chats/{chat_id}")
+def read_chat(chat_id: str):
+    turns = db.turns(chat_id, OWNER)
+    if turns is None:
+        raise HTTPException(404)
+    return turns
+
+
+@app.delete("/chats/{chat_id}", status_code=204)
+def delete_chat(chat_id: str):
+    if not db.delete_chat(chat_id, OWNER):
+        raise HTTPException(404)
+
+
+class Attempt(BaseModel):
+    answer: str = Field(min_length=1, max_length=6000)
+
+
+def find_task(task_id: str) -> dict:
+    if task_id not in practice.TASKS:
+        raise HTTPException(404)
+    return practice.TASKS[task_id]
+
+
+Task = Annotated[dict, Depends(find_task)]
+
+
+@app.get("/practice")
+def practice_overview():
+    return practice.overview(db.progress(OWNER))
+
+
+@app.get("/practice/{task_id}")
+def read_task(task: Task):
+    shown = {key: task.get(key, "") for key in ("id", "domain", "title", "minutes", "docs", "task", "starter")}
+    return {**shown, "answer": db.last_attempt(task["id"], OWNER)}
+
+
+@app.post("/practice/{task_id}")
+def mark_task(task: Task, body: Attempt):
+    result = practice.mark(task, body.answer)
+    db.save_attempt(task["id"], body.answer, result["passed"], OWNER)
+    return {**result, "next": practice.overview(db.progress(OWNER))["next"]}
+
+
+@app.get("/practice/{task_id}/solution")
+def read_solution(task: Task):
+    return {"solution": task["solution"]}

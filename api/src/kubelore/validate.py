@@ -15,6 +15,9 @@ BUILT_IN = {"", "apps", "batch", "autoscaling", "policy", "extensions"} | {
         "certificates", "coordination", "discovery", "events", "flowcontrol.apiserver", "networking", "node",
         "rbac.authorization", "resource", "scheduling", "storage")}
 
+# These exist, but the schema collection has no file for them
+NO_SCHEMA = {("apiextensions.k8s.io/v1", "CustomResourceDefinition"), ("v1", "List")}
+
 BLOCK = re.compile(r"^[ \t]*```(?:ya?ml)[^\n]*\n(.*?)^[ \t]*```", flags=re.DOTALL | re.MULTILINE | re.IGNORECASE)
 
 
@@ -53,7 +56,8 @@ def check(text: str) -> dict:
                          for d in details or [resource.get("msg", "not valid")]]
         elif resource["status"] == "statusSkipped":
             version = resource.get("version", "")
-            if (version.rsplit("/", 1)[0] if "/" in version else "") in BUILT_IN:
+            group = version.rsplit("/", 1)[0] if "/" in version else ""
+            if group in BUILT_IN and (version, resource.get("kind")) not in NO_SCHEMA:
                 problems.append(f"{resource.get('kind', '')} {resource.get('name', '')}: {version} doesn't have this "
                                 f"kind in Kubernetes {config.KUBERNETES_VERSION}. It was removed or never existed.")
     if problems:

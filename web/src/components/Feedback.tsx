@@ -4,8 +4,8 @@ import { useState } from "react";
 import { sendFeedback } from "@/chat/client";
 import { Icon } from "./Icon";
 
-export function Feedback({ answerId }: { answerId: string }) {
-  const [score, setScore] = useState<0 | 1 | null>(null);
+export function Feedback({ answerId, earlier }: { answerId: string; earlier: 0 | 1 | null }) {
+  const [score, setScore] = useState(earlier);
   const [asking, setAsking] = useState(false);
   const [comment, setComment] = useState("");
   const [note, setNote] = useState("");

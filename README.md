@@ -10,6 +10,14 @@ Every answer is based on real sources and links to them:
 | [Stack Overflow questions](https://huggingface.co/datasets/mcipriano/stackoverflow-kubernetes-questions), up to 2023 | 29,000 | Real problems and fixes |
 | [Failing Pods](https://huggingface.co/datasets/Sandeshparjanya/k8s-pod-failure-rca) with events and logs | 1,422 | Recognising a failure |
 
+## What's in it
+
+- **Chat** that explains, finds problems and writes checked YAML. Chats are saved, and you can search and delete them.
+- **CKA practice**: 22 original hands-on tasks, weighted like the exam. You write the YAML, and fixed rules mark it, not AI. Each
+  task has a tested solution, and Kubelore suggests what to practise next.
+
+There's no login yet, so everyone who can open Kubelore sees the same chats. **Don't put it online before adding one.**
+
 ## How it works
 
 ```
@@ -48,6 +56,12 @@ Messages are sent to Groq or Google to be answered, and kept in your own databas
 cd api && uv run --group test pytest
 cd data && uv run --group test --group build pytest
 cd web && npm ci && npm run typecheck && npm test
+```
+
+With the app running, this checks every practice task with the real validator:
+
+```bash
+docker compose exec -T api python - < api/evals/practice.py
 ```
 
 ## Credits

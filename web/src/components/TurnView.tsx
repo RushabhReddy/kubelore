@@ -95,7 +95,7 @@ type Props = { turn: Turn; isLast: boolean; onRetry: () => void; onNewChat: () =
 export function TurnView({ turn, isLast, onRetry, onNewChat, onAsk }: Props) {
   const { result } = turn;
   return (
-    <article className="scroll-mt-6 space-y-6 last:min-h-[calc(100dvh-12.5rem)]">
+    <article className="scroll-mt-6 space-y-6 last:min-h-[calc(100dvh-12.5rem)] lg:last:min-h-[calc(100dvh-9rem)]">
       <h2 tabIndex={turn.question.length > 400 ? 0 : undefined} className="ml-auto w-fit max-h-48 max-w-[85%] overflow-y-auto whitespace-pre-wrap rounded-3xl bg-surface px-5 py-2.5 leading-6 [overflow-wrap:anywhere]">
         {turn.question}
       </h2>
@@ -111,7 +111,7 @@ export function TurnView({ turn, isLast, onRetry, onNewChat, onAsk }: Props) {
               {result.quiz.length > 0 && <Quiz questions={result.quiz} canAsk={isLast} onAsk={onAsk} />}
               <Sources title="Sources" items={result.sources} />
               <Sources title="Also found" items={result.related} />
-              <Feedback answerId={result.id} />
+              <Feedback answerId={result.id} earlier={result.score} />
             </div>
           </>
         )}

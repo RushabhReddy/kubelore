@@ -45,7 +45,7 @@ def main(exam: str, results: str, every: str = "1"):
         bundle = row["prompt"].split("=== DIAGNOSTIC BUNDLE ===", 1)[1].split("=== END BUNDLE ===")[0].strip()
         cause = json.loads(row["completion"])["root_cause"]
         try:
-            answer = list(respond(f"Why is this Pod failing?\n\n{bundle[:7000]}", f"eval-{time.time()}"))[-1]["answer"]
+            answer = list(respond(f"Why is this Pod failing?\n\n{bundle[:7000]}", f"eval-{time.time()}", "eval"))[-1]["answer"]
             grade = ask(config.PLAN_MODEL, [{"role": "system", "content": JUDGE.format(cause=cause)},
                                             {"role": "user", "content": answer}], result=Grade, max_tokens=1000)
         except NoAnswer:
@@ -57,7 +57,8 @@ def main(exam: str, results: str, every: str = "1"):
         time.sleep(15)  # Free plans limit tokens per minute
     print(f"{sum(g['same_cause'] for g in graded)} of {len(graded)} correct")
     with db.pool.connection() as connection:
-        connection.execute("DELETE FROM messages WHERE thread_id LIKE 'eval-%'")
+        connection.execute("DELETE FROM messages WHERE thread_id IN (SELECT id FROM chats WHERE owner = 'eval')")
+        connection.execute("DELETE FROM chats WHERE owner = 'eval'")
 
 
 if __name__ == "__main__":

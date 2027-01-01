@@ -1,4 +1,4 @@
-import type { FinalAnswer } from "./types";
+import type { ChatInfo, FinalAnswer, Marked, Practice, TaskDetails, Turn } from "./types";
 
 export function newId() {
   // crypto.randomUUID is unavailable over plain http on a LAN address.
@@ -48,4 +48,37 @@ export async function sendFeedback(answerId: string, score: 0 | 1 | null, commen
     body: JSON.stringify({ answer_id: answerId, score, comment }),
   });
   if (!response.ok) throw new Error("Feedback failed");
+}
+
+/** For everything except chatting: saved chats and practice. */
+async function call<T>(path: string, options?: RequestInit): Promise<T> {
+  const response = await fetch(`/api/${path}`, options).catch(() => null);
+  if (response?.status === 404) throw new Error("This page doesn’t exist, or it was deleted.");
+  if (response?.status === 422) throw new Error("That’s too long, or empty.");
+  if (!response?.ok) throw new Error("Can’t reach Kubelore. Check that it’s running, then try again.");
+  return response.status === 204 ? (undefined as T) : response.json();
+}
+
+export const listChats = (words: string) => call<ChatInfo[]>(`chats?words=${encodeURIComponent(words)}`);
+export const deleteChat = (id: string) => call<void>(`chats/${id}`, { method: "DELETE" });
+export const loadPractice = () => call<Practice>("practice");
+export const loadTask = (id: string) => call<TaskDetails>(`practice/${id}`);
+export const loadSolution = (id: string) => call<{ solution: string }>(`practice/${id}/solution`);
+export const markAnswer = (id: string, answer: string) =>
+  call<Marked>(`practice/${id}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ answer }),
+  });
+
+export async function loadChat(id: string): Promise<Turn[]> {
+  const turns = await call<{ question: string; result: FinalAnswer | null }[]>(`chats/${id}`);
+  return turns.map(({ question, result }) => ({
+    id: newId(),
+    question,
+    steps: [],
+    status: result ? "done" : "stopped",
+    result: result ?? undefined,
+    restored: true,
+  }));
 }

@@ -27,8 +27,9 @@ def run(monkeypatch):
         monkeypatch.setattr(assistant, "check", lambda text: next(checks))
         monkeypatch.setattr(assistant.db, "history", lambda thread: [])
         monkeypatch.setattr(assistant.db, "search", lambda text, limits: seen.update(limits=limits) or DOCS)
-        monkeypatch.setattr(assistant.db, "save", lambda *saved: seen.update(saved=saved) or "id")
-        return list(assistant.respond(question, "thread"))[-1], seen
+        monkeypatch.setattr(assistant.db, "start", lambda thread, question, owner: seen.update(started=question))
+        monkeypatch.setattr(assistant.db, "save", lambda thread, answer, result: seen.update(saved=result) or "id")
+        return list(assistant.respond(question, "thread", "me"))[-1], seen
     return start
 
 
@@ -54,6 +55,7 @@ def test_pages_are_only_called_sources_if_the_answer_uses_them(run):
 def test_other_subjects_are_not_searched(run):
     last, seen = run([Plan(kind="other", reply="Hi!", search="")])
     assert last["answer"] == "Hi!"
+    assert seen["saved"]["answer"] == "Hi!"
     assert "limits" not in seen
 
 
@@ -80,7 +82,7 @@ def test_pasted_yaml_is_checked_before_answering(run):
     question = "Why doesn't this work?\napiVersion: v1\nkind: Pod"
     _, seen = run([Plan(kind="problem", reply="", search="x"), "Fix it."], [INVALID], question)
     assert "replicas: wrong type" in seen["prompts"][1][-1]["content"]
-    assert seen["saved"][1] == question
+    assert seen["started"] == question
 
 
 def test_broken_quiz_questions_are_left_out(run):

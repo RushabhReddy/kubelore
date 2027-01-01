@@ -1,12 +1,11 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { askQuestion, newId } from "@/chat/client";
-import { loadChat, saveChat } from "@/chat/storage";
+import { askQuestion, loadChat, newId } from "@/chat/client";
 import type { Turn } from "@/chat/types";
 import { Composer } from "./Composer";
-import { Icon } from "./Icon";
 import { Mascot } from "./Mascot";
+import { Message } from "./Message";
 import { TurnView } from "./TurnView";
 
 const starters = [
@@ -16,10 +15,19 @@ const starters = [
   ["Practise", "Quiz me on Kubernetes Services"],
 ] as const;
 
-export function Chat() {
+type Props = {
+  /** The chat in the address, or null for a new one. */
+  id: string | null;
+  /** A question to ask right away. */
+  first: string;
+  onStart: (id: string) => void;
+  onSaved: () => void;
+  onNewChat: () => void;
+};
+
+export function Chat({ id: chatId, first, onStart, onSaved, onNewChat }: Props) {
   const [turns, setTurns] = useState<Turn[]>([]);
-  const [loaded, setLoaded] = useState(false);
-  const [chatKey, setChatKey] = useState(0);
+  const [failed, setFailed] = useState("");
   const threadId = useRef("");
   const request = useRef<AbortController | null>(null);
   const thread = useRef<HTMLDivElement>(null);
@@ -28,17 +36,27 @@ export function Chat() {
   const busy = last?.status === "running";
 
   useEffect(() => {
-    const saved = loadChat();
-    if (saved) {
-      threadId.current = saved.threadId;
-      setTurns(saved.turns);
-    }
-    setLoaded(true);
-  }, []);
+    if (chatId && chatId === threadId.current) return;
+    let current = true;
+    request.current?.abort();
+    threadId.current = chatId ?? "";
+    setTurns([]);
+    setFailed("");
+    if (!chatId) return;
+    loadChat(chatId).then(
+      (found) => current && setTurns(found),
+      (error: Error) => current && setFailed(error.message),
+    );
+    return () => {
+      current = false;
+      // So that React's second run in development loads it too
+      if (threadId.current === chatId) threadId.current = "";
+    };
+  }, [chatId]);
 
   useEffect(() => {
-    if (loaded) saveChat({ threadId: threadId.current, turns });
-  }, [loaded, turns]);
+    if (first && !threadId.current) ask(first);
+  }, []);
 
   useEffect(() => {
     // Put the new question at the top so its answer reads downward from there.
@@ -48,7 +66,10 @@ export function Chat() {
   useEffect(() => () => request.current?.abort(), []);
 
   async function ask(question: string, replaceId?: string) {
-    threadId.current ||= newId();
+    if (!threadId.current) {
+      threadId.current = newId();
+      onStart(threadId.current);
+    }
     const controller = new AbortController();
     request.current = controller;
     const id = newId();
@@ -58,11 +79,16 @@ export function Chat() {
     const update = (change: (t: Turn) => Partial<Turn>) =>
       setTurns((all) => all.map((t) => (t.id === id ? { ...t, ...change(t) } : t)));
 
+    let saved = false;
     try {
       const final = await askQuestion(
         question,
         threadId.current,
-        (step) => update((t) => ({ steps: [...t.steps, step] })),
+        (step) => {
+          if (!saved) onSaved(); // The first step means that the question is saved
+          saved = true;
+          update((t) => ({ steps: [...t.steps, step] }));
+        },
         controller.signal,
       );
       update(() => ({ status: "done", result: final }));
@@ -78,15 +104,8 @@ export function Chat() {
     }
   }
 
-  function newChat() {
-    request.current?.abort();
-    threadId.current = "";
-    setTurns([]);
-    setChatKey((k) => k + 1); // Remount the composer so it clears and takes focus.
-  }
-
   const composer = (
-    <Composer key={chatKey} busy={busy} followUp={turns.length > 0} onSend={ask} onStop={() => request.current?.abort()} />
+    <Composer busy={busy} followUp={turns.length > 0} onSend={ask} onStop={() => request.current?.abort()} />
   );
 
   const disclaimer = (
@@ -98,33 +117,18 @@ export function Chat() {
   );
 
   return (
-    <div className="flex h-dvh flex-col">
+    <div className="flex min-h-0 flex-1 flex-col">
       <p role="status" className="sr-only">{last?.status === "done" && !last.restored ? "Answer ready" : ""}</p>
-      <header className="flex h-14 shrink-0 items-center justify-between px-4 sm:px-6">
-        <h1 className="flex items-center gap-2 text-xl font-medium tracking-tight">
-          <Mascot size={30} />
-          Kubelore
-        </h1>
-        {turns.length > 0 && (
-          <button
-            type="button"
-            onClick={newChat}
-            className="flex items-center gap-1.5 min-h-11 rounded-full px-3 text-sm text-muted transition-colors hover:bg-surface hover:text-ink"
-          >
-            <Icon name="plus" size={16} />
-            New chat
-          </button>
-        )}
-      </header>
-
-      {turns.length === 0 ? (
-        <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col justify-center px-4 pb-[16vh]">
+      {turns.length === 0 && chatId ? (
+        <Message text={failed} />
+      ) : turns.length === 0 ? (
+        <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col justify-center overflow-y-auto px-4 pb-[12vh]">
           <div className="home-mascot mb-5 flex justify-center">
             <Mascot size={96} />
           </div>
-          <h2 className="mb-7 text-center text-3xl font-medium tracking-tight text-balance">
+          <h1 className="mb-7 text-center text-3xl font-medium tracking-tight text-balance">
             What are you working on?
-          </h2>
+          </h1>
           {composer}
           <ul className="mt-5 grid gap-2 sm:grid-cols-2">
             {starters.map(([label, text]) => (
@@ -144,6 +148,7 @@ export function Chat() {
         </main>
       ) : (
         <main className="flex min-h-0 flex-1 flex-col">
+          <h1 className="sr-only">Chat</h1>
           {/* relative keeps the hidden screen-reader text inside, so only this part scrolls */}
           <div className="relative min-h-0 flex-1 overflow-y-auto [mask-image:linear-gradient(to_bottom,#000_calc(100%-1.5rem),transparent)]">
             <div ref={thread} className="mx-auto max-w-2xl space-y-12 px-4 pt-6 pb-10">
@@ -153,7 +158,7 @@ export function Chat() {
                   turn={turn}
                   isLast={i === turns.length - 1}
                   onRetry={() => ask(turn.question, turn.id)}
-                  onNewChat={newChat}
+                  onNewChat={onNewChat}
                   onAsk={ask}
                 />
               ))}

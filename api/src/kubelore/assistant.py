@@ -95,16 +95,17 @@ def problems_in(checks: list[dict]) -> list[str]:
     return [problem for result in checks for problem in result["problems"]]
 
 
-def respond(question: str, thread_id: str):
+def respond(question: str, thread_id: str, owner: str):
     """Yields progress steps, then the final answer."""
-    yield {"type": "step", "text": "Reading your question"}
     earlier = [{"role": m["role"], "content": m["content"][:3000]} for m in db.history(thread_id)]
     messages = [*earlier, {"role": "user", "content": question}]
+    db.start(thread_id, question, owner)
+    yield {"type": "step", "text": "Reading your question"}
 
     plan = ask(config.PLAN_MODEL, [{"role": "system", "content": prompts.PLAN}, *messages], result=Plan, max_tokens=1000)
     if plan.kind == "other":
         reply = plan.reply or "I can help with Kubernetes: ideas, problems and YAML files. What are you working on?"
-        yield final(db.save(thread_id, question, reply), reply)
+        yield final(thread_id, reply, reply)
         return
 
     limits = PASSAGES[plan.kind]
@@ -117,7 +118,7 @@ def respond(question: str, thread_id: str):
         questions = make_quiz(messages, docs)
         text = f"Here's a quiz with {len(questions)} questions. Pick an answer to see if it's right."
         asked = "\n".join(f"- {q['question']} (Answer: {q['options'][q['answer']]})" for q in questions)
-        yield final(db.save(thread_id, question, f"{text}\n{asked}"), text, quiz=questions)
+        yield final(thread_id, f"{text}\n{asked}", text, quiz=questions)
         return
 
     pasted = pasted_yaml(question)
@@ -151,9 +152,11 @@ def respond(question: str, thread_id: str):
     text, sources = link_sources(answer, docs)
     # What was found but not numbered in the answer, so it isn't shown as proof of what the answer says
     related = [source for source in map(describe, docs) if source not in sources]
-    yield final(db.save(thread_id, question, answer), text, sources, checks, related=related)
+    yield final(thread_id, answer, text, sources, checks, related=related)
 
 
-def final(answer_id, answer, sources=(), checks=(), quiz=(), related=()):
-    return {"type": "final", "id": answer_id, "answer": answer, "sources": list(sources), "checks": list(checks),
-            "quiz": list(quiz), "related": list(related)}
+def final(thread_id, for_ai, answer, sources=(), checks=(), quiz=(), related=()):
+    """Saves the answer twice: as the AI should remember it, and as people see it."""
+    result = {"answer": answer, "sources": list(sources), "checks": list(checks), "quiz": list(quiz),
+              "related": list(related)}
+    return {"type": "final", "id": db.save(thread_id, for_ai, result), "score": None, **result}

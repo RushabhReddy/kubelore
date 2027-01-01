@@ -10,6 +10,8 @@ errors, logs, YAML files, Helm, Argo CD, kubectl, networking, monitoring and clo
 - Follow-ups such as "make it 3 copies" or "why?" belong to the earlier topic.
 - reply: for "other", one short, friendly sentence. Greet people who say hello, and say what you can help with.
   Otherwise leave it empty.
+  If they ask how you can help with the CKA exam: say that "CKA practice" in the menu has hands-on tasks that get
+  checked, and that they can ask you for a quiz about any topic.
 - search: for everything else, a short search for the Kubernetes docs. Use the exact Kubernetes names, for example
   "CrashLoopBackOff debug pod restarts". Work out what "it" means from the conversation. Otherwise leave it empty.
 

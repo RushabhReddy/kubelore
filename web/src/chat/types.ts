@@ -19,6 +19,8 @@ export type QuizQuestion = {
 
 export type FinalAnswer = {
   id: string;
+  /** The thumbs up (1) or down (0) it got earlier. */
+  score: 0 | 1 | null;
   answer: string;
   sources: Source[];
   /** Found in the search, but not numbered in the answer. */
@@ -36,4 +38,28 @@ export type Turn = {
   error?: string;
   /** Loaded from an earlier visit, so its answer isn't animated again. */
   restored?: boolean;
+};
+
+export type ChatInfo = { id: string; title: string };
+
+export type PracticeTask = { id: string; title: string; minutes: number; tried: boolean; solved: boolean };
+export type Practice = { parts: { name: string; weight: number; tasks: PracticeTask[] }[]; next: string | null };
+
+export type TaskDetails = {
+  id: string;
+  domain: string;
+  title: string;
+  minutes: number;
+  docs: string;
+  task: string;
+  starter: string;
+  /** What was handed in last time. */
+  answer: string | null;
+};
+
+export type Marked = {
+  passed: boolean;
+  results: { says: string; ok: boolean; note: string }[];
+  problems: string[];
+  next: string | null;
 };

@@ -42,3 +42,20 @@ def test_feedback(monkeypatch, found, code):
     monkeypatch.setattr(api.db, "rate", lambda *_: found)
     assert client.post("/feedback", json={"answer_id": str(uuid4()), "score": 1}).status_code == code
     assert client.post("/feedback", json={"answer_id": "x", "score": 1}).status_code == 422
+
+
+def test_chats(monkeypatch):
+    monkeypatch.setattr(api.db, "turns", lambda chat, owner: [] if chat == "mine" else None)
+    monkeypatch.setattr(api.db, "delete_chat", lambda chat, owner: chat == "mine")
+    assert client.get("/chats/mine").status_code == 200
+    assert client.get("/chats/other").status_code == 404
+    assert client.delete("/chats/mine").status_code == 204
+    assert client.delete("/chats/other").status_code == 404
+
+
+def test_practice_shows_the_solution_only_when_asked(monkeypatch):
+    monkeypatch.setattr(api.db, "last_attempt", lambda *_: None)
+    assert "solution" not in client.get("/practice/role").json()
+    assert "kind: Role" in client.get("/practice/role/solution").json()["solution"]
+    assert client.get("/practice/unknown").status_code == 404
+    assert client.post("/practice/role", json={"answer": "a" * 6001}).status_code == 422

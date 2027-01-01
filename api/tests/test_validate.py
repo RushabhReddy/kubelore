@@ -56,3 +56,12 @@ def test_finds_pasted_yaml():
     assert pasted_yaml(f"Help!\n{POD}") == POD
     assert pasted_yaml(f"```yaml\n{POD}```") == POD
     assert pasted_yaml("What kind: of question is this") is None
+
+
+@pytest.mark.parametrize(("version", "kind", "status"), [
+    ("apiextensions.k8s.io/v1", "CustomResourceDefinition", "unchecked"),
+    ("apiextensions.k8s.io/v1beta1", "CustomResourceDefinition", "invalid"),
+])
+def test_kinds_without_a_schema_are_not_called_mistakes(kubeconform, version, kind, status):
+    kubeconform({"status": "statusSkipped", "version": version, "kind": kind, "name": "x"})
+    assert check(POD)["status"] == status

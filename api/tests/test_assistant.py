@@ -39,6 +39,18 @@ def test_source_numbers_become_links_outside_code():
     assert [s["url"] for s in sources] == ["https://x/3", "https://x/1"]
 
 
+def test_other_number_styles_are_understood():
+    text, sources = link_sources("One 【2†L1-L5】 and two [1, 3].", DOCS)
+    assert [s["url"] for s in sources] == ["https://x/2", "https://x/1", "https://x/3"]
+    assert "】" not in text
+
+
+def test_pages_are_only_called_sources_if_the_answer_uses_them(run):
+    last, _ = run([Plan(kind="concept", reply="", search="x"), "No numbers here."])
+    assert last["sources"] == []
+    assert len(last["related"]) == 3
+
+
 def test_other_subjects_are_not_searched(run):
     last, seen = run([Plan(kind="other", reply="Hi!", search="")])
     assert last["answer"] == "Hi!"

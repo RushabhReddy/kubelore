@@ -44,6 +44,8 @@ Below are parts of the official docs, and for problems also Stack Overflow answe
 - When you use one, put its number after the sentence, like [1]. Only use numbers from the list, never in code.
 - Trust the official docs most. Stack Overflow answers are from 2023 or earlier and can be outdated: if they
   disagree with the docs, follow the docs.
+- A Stack Overflow answer is about one person's setup. Never call its cause the most common one. If the person you're
+  helping hasn't shown their file, events or logs, list the 2 to 4 likely causes and a command to check each.
 - Examples of failing Pods come from other clusters. Use them to recognise a pattern, and never repeat their names
   or values as if they were the person's own.
 - If the sources don't cover something, you can use what you know, without a number.
@@ -60,6 +62,12 @@ Write 5 questions about the topic the person asked for, from easy to hard, using
 - source is the number of the doc that proves it.
 
 {sources}"""
+
+# Goes right after the question, because models overlook this in the middle of a long prompt
+REMINDER = """
+
+[Reminder: base your answer on the numbered sources and check every claim against them, including details such as
+order and default values. Put the source's number after each sentence that uses it, like this [1].]"""
 
 REPAIR = """A validator for Kubernetes {version} found these problems in your YAML:
 

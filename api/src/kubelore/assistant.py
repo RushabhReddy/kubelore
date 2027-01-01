@@ -56,7 +56,11 @@ def link_sources(answer: str, docs: list[dict]) -> tuple[str, list[dict]]:
         return f"[\\[{used.index(doc) + 1}\\]]({doc['url']})"
 
     parts = re.split(r"(```.*?```|`[^`\n]*`)", answer, flags=re.DOTALL)
-    parts[::2] = [re.sub(r"\[(\d{1,2})\](?!\()", link, part) for part in parts[::2]]
+    # Some models write 【1】 or [1, 2] instead of [1]
+    for i in range(0, len(parts), 2):
+        text = re.sub(r"【(\d{1,2})[^】]*】", r"[\1]", parts[i])
+        text = re.sub(r"\[(\d{1,2}(?:\s*,\s*\d{1,2})+)\]", lambda m: "".join(f"[{n.strip()}]" for n in m[1].split(",")), text)
+        parts[i] = re.sub(r"\[(\d{1,2})\](?!\()", link, text)
     return "".join(parts), [describe(doc) for doc in used]
 
 
@@ -124,6 +128,7 @@ def respond(question: str, thread_id: str):
             messages[-1] = {"role": "user", "content": f"{question}\n\n[Validator result for this YAML]\n{note}"}
 
     yield {"type": "step", "text": "Writing the answer"}
+    messages[-1] = {"role": "user", "content": messages[-1]["content"] + prompts.REMINDER}
     messages.insert(0, {"role": "system", "content": prompts.ANSWER.format(version=VERSION, sources=numbered(docs))})
     answer = ask(config.ANSWER_MODEL, messages)
 
@@ -143,9 +148,11 @@ def respond(question: str, thread_id: str):
             logger.warning("Couldn't repair the YAML; showing it with its problems")
 
     text, sources = link_sources(answer, docs)
-    yield final(db.save(thread_id, question, answer), text, sources, checks)
+    # Without numbers, people still get the docs pages, but not as proof of what the answer says
+    related = [] if sources else [describe(doc) for doc in docs if doc["source"] == "docs"][:3]
+    yield final(db.save(thread_id, question, answer), text, sources, checks, related=related)
 
 
-def final(answer_id, answer, sources=(), checks=(), quiz=()):
+def final(answer_id, answer, sources=(), checks=(), quiz=(), related=()):
     return {"type": "final", "id": answer_id, "answer": answer, "sources": list(sources), "checks": list(checks),
-            "quiz": list(quiz)}
+            "quiz": list(quiz), "related": list(related)}

@@ -18,11 +18,11 @@ export function SourceLink({ source }: { source: Source }) {
   );
 }
 
-export function Sources({ items }: { items: Source[] }) {
+export function Sources({ title, items }: { title: string; items: Source[] }) {
   if (!items.length) return null;
   return (
-    <section aria-label="Sources" className="mt-6 border-t border-line pt-4">
-      <h3 className="text-sm font-medium">Sources</h3>
+    <section aria-label={title} className="mt-6 border-t border-line pt-4">
+      <h3 className="text-sm font-medium">{title}</h3>
       <ol className="mt-1 list-decimal pl-5 text-sm marker:text-muted">
         {items.map((source, i) => <li key={i} className="pl-1"><SourceLink source={source} /></li>)}
       </ol>

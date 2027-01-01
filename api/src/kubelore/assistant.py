@@ -17,9 +17,9 @@ VERSION = config.KUBERNETES_VERSION.rsplit(".", 1)[0]
 
 # How much to read from each source. Groq's free plan limits how long a request can be.
 PASSAGES = {
-    "concept": {"docs": 5},
-    "yaml": {"docs": 4, "stackoverflow": 1},
-    "problem": {"docs": 3, "stackoverflow": 2, "failure": 1},
+    "concept": {"docs": 4, "stackoverflow": 2},
+    "yaml": {"docs": 3, "stackoverflow": 2},
+    "problem": {"docs": 3, "stackoverflow": 2, "failure": 2},
     "quiz": {"docs": 6},
 }
 
@@ -56,9 +56,10 @@ def link_sources(answer: str, docs: list[dict]) -> tuple[str, list[dict]]:
         return f"[\\[{used.index(doc) + 1}\\]]({doc['url']})"
 
     parts = re.split(r"(```.*?```|`[^`\n]*`)", answer, flags=re.DOTALL)
-    # Some models write 【1】 or [1, 2] instead of [1]
+    # Some models write 【1】, [source 1] or [1, 2] instead of [1]
     for i in range(0, len(parts), 2):
         text = re.sub(r"【(\d{1,2})[^】]*】", r"[\1]", parts[i])
+        text = re.sub(r"\[sources?\s+(?=\d)", "[", text, flags=re.IGNORECASE)
         text = re.sub(r"\[(\d{1,2}(?:\s*,\s*\d{1,2})+)\]", lambda m: "".join(f"[{n.strip()}]" for n in m[1].split(",")), text)
         parts[i] = re.sub(r"\[(\d{1,2})\](?!\()", link, text)
     return "".join(parts), [describe(doc) for doc in used]
@@ -107,8 +108,8 @@ def respond(question: str, thread_id: str):
         return
 
     limits = PASSAGES[plan.kind]
-    yield {"type": "step", "text": "Searching the docs and real problems" if "stackoverflow" in limits
-           else "Searching the Kubernetes docs"}
+    names = {"docs": "the Kubernetes docs", "stackoverflow": "Stack Overflow", "failure": "failing Pods"}
+    yield {"type": "step", "text": "Searching " + ", ".join(names[source] for source in limits)}
     docs = db.search(plan.search or question[:500], limits)
 
     if plan.kind == "quiz":
@@ -148,8 +149,8 @@ def respond(question: str, thread_id: str):
             logger.warning("Couldn't repair the YAML; showing it with its problems")
 
     text, sources = link_sources(answer, docs)
-    # Without numbers, people still get the docs pages, but not as proof of what the answer says
-    related = [] if sources else [describe(doc) for doc in docs if doc["source"] == "docs"][:3]
+    # What was found but not numbered in the answer, so it isn't shown as proof of what the answer says
+    related = [source for source in map(describe, docs) if source not in sources]
     yield final(db.save(thread_id, question, answer), text, sources, checks, related=related)
 
 

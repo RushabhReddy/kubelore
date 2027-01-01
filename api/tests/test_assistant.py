@@ -40,7 +40,7 @@ def test_source_numbers_become_links_outside_code():
 
 
 def test_other_number_styles_are_understood():
-    text, sources = link_sources("One 【2†L1-L5】 and two [1, 3].", DOCS)
+    text, sources = link_sources("One 【2†L1-L5】 and two [source 1, 3].", DOCS)
     assert [s["url"] for s in sources] == ["https://x/2", "https://x/1", "https://x/3"]
     assert "】" not in text
 

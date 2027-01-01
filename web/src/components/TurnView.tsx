@@ -110,7 +110,7 @@ export function TurnView({ turn, isLast, onRetry, onNewChat, onAsk }: Props) {
             >
               {result.quiz.length > 0 && <Quiz questions={result.quiz} canAsk={isLast} onAsk={onAsk} />}
               <Sources title="Sources" items={result.sources} />
-              <Sources title="Related reading" items={result.related} />
+              <Sources title="Also found" items={result.related} />
               <Feedback answerId={result.id} />
             </div>
           </>

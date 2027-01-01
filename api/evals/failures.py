@@ -1,10 +1,11 @@
 """Measures how often Kubelore finds the real cause of a failing Pod.
 
-Uses the harder exam from https://huggingface.co/datasets/Sandeshparjanya/k8s-pod-failure-rca, which isn't in
-Kubelore's data, with one recording of each failure. A second AI compares each answer with the known cause, so
+Uses the exams from https://huggingface.co/datasets/Sandeshparjanya/k8s-pod-failure-rca, which aren't in Kubelore's
+data, with one recording of each failure. exam_v2 is the harder one. A second AI compares each answer with the known cause, so
 read the answers too before you trust the score. It makes 3 or 4 AI calls for each failure.
 
-Usage, with the app running: python failures.py <exam_v2.jsonl> <results.json>
+Usage, with the app running: python failures.py <exam.jsonl> <results.json> [every]
+every=2 uses every second failure, to stay within free limits.
 """
 
 import json
@@ -33,14 +34,14 @@ class Grade(BaseModel):
     reason: str
 
 
-def main(exam: str, results: str):
+def main(exam: str, results: str, every: str = "1"):
     db.pool.open(wait=True)
     cases = {}
     for line in Path(exam).read_text().splitlines():
         row = json.loads(line)
         cases.setdefault(row["variant"], row)
     graded = []
-    for name, row in cases.items():
+    for name, row in list(cases.items())[:: int(every)]:
         bundle = row["prompt"].split("=== DIAGNOSTIC BUNDLE ===", 1)[1].split("=== END BUNDLE ===")[0].strip()
         cause = json.loads(row["completion"])["root_cause"]
         try:

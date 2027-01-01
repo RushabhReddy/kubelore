@@ -21,7 +21,7 @@ export type FinalAnswer = {
   id: string;
   answer: string;
   sources: Source[];
-  /** Docs pages to read, when the answer didn't say which sources it used. */
+  /** Found in the search, but not numbered in the answer. */
   related: Source[];
   checks: Check[];
   quiz: QuizQuestion[];

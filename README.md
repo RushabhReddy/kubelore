@@ -41,10 +41,12 @@ Tested on recordings of failing Pods that aren't in its data. A second AI compar
 | Exam | Right cause found |
 |---|---|
 | Common failures | 27 of 29 |
-| Misleading failures, such as a healthy database next to a broken setting | 12 of 15 |
+| Misleading failures, such as a healthy database next to a broken setting | 11 of 15 |
 
-The harder exam was run before the last improvements, and its mistakes led to some of them. In most misses the answer was
-right in general but lacked a detail. The test is in [`api/evals/failures.py`](api/evals/failures.py).
+The harder exam was answered entirely by the small backup model, because the main one had reached its free limit. An
+earlier version, before the latest changes, scored 12. The exam of common failures hasn't been repeated since then, and its
+grading was sometimes generous. Most misses were right in general but lacked a detail; one named a wrong port. The test is
+in [`api/evals/failures.py`](api/evals/failures.py).
 
 It's a study and troubleshooting helper, not an authority. Explanations and quizzes are only spot-checked by hand, and the
 small backup model sometimes leaves out steps. Check a command before you use it on a cluster that matters. For the

@@ -1,0 +1,156 @@
+# Every pull request and every push to main is tested, built, scanned and started.
+name: Pipeline
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pipeline-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  TRIVY: aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
+  GITLEAKS: ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
+
+jobs:
+  web:
+    name: Test website
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npx next typegen
+      - run: npm run typecheck
+      - run: npm test
+      - name: Check packages for known flaws
+        run: npm audit --audit-level=high
+
+  python:
+    name: Test ${{ matrix.part }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [api, data]
+    defaults:
+      run:
+        working-directory: ${{ matrix.part }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: 0.14.0
+          enable-cache: true
+          cache-dependency-glob: ${{ matrix.part }}/uv.lock
+      - run: uv lock --check
+      - run: uv sync --frozen --all-groups
+      - name: Lint
+        run: uv run --no-sync ruff check .
+      - name: Test
+        run: uv run --no-sync pytest -q
+      - name: Check packages for known flaws
+        # Ignored: Pillow's CVE-2026-137940 has no fixed version yet, and Kubelore never opens images
+        run: |
+          uv export --frozen --no-dev --no-emit-project -q -o /tmp/requirements.txt
+          uvx pip-audit==2.10.1 -r /tmp/requirements.txt --require-hashes --disable-pip --ignore-vuln CVE-2026-137940
+
+  security:
+    name: Check settings and secrets
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check the scripts
+        run: shellcheck data/prepare.sh tests/smoke.sh
+      - name: Look for unsafe settings
+        run: docker run --rm -v "$PWD:/src:ro" -w /src "$TRIVY" config --exit-code 1 --severity HIGH,CRITICAL .
+      - name: Look for leaked secrets in every commit
+        run: docker run --rm -v "$PWD:/src:ro" "$GITLEAKS" git --redact --no-banner /src
+
+  images:
+    name: Build and scan ${{ matrix.part }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [web, api, data]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        if: matrix.part == 'data'
+        with:
+          version: 0.14.0
+      - name: Make sample data
+        if: matrix.part == 'data'
+        run: uv run --frozen python tests/sample.py index
+        working-directory: data
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: ${{ matrix.part }}
+          tags: kubelore-${{ matrix.part }}
+          outputs: type=docker,dest=/tmp/image.tar
+          cache-from: type=gha,scope=${{ matrix.part }}
+          cache-to: type=gha,scope=${{ matrix.part }},mode=max
+      - name: Look for known flaws that have a fix
+        run: |
+          docker run --rm -v /tmp/image.tar:/image.tar:ro "$TRIVY" \
+            image --input /image.tar --scanners vuln --ignore-unfixed --severity HIGH,CRITICAL --exit-code 1
+      - name: Keep the image for the next job
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: image-${{ matrix.part }}
+          path: /tmp/image.tar
+          compression-level: 1
+          retention-days: 1
+
+  start:
+    name: Start the whole app
+    needs: images
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      # Stand-ins, so the AI services refuse every question. The app should cope with that.
+      GROQ_API_KEY: test
+      GOOGLE_API_KEY: test
+      POSTGRES_PASSWORD: test
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: /tmp/images
+      - run: for image in /tmp/images/*/image.tar; do docker load -i "$image"; done
+      - run: docker compose up -d --no-build --wait --wait-timeout 180
+      - name: Use it from the outside
+        run: tests/smoke.sh http://localhost:3100
+      - name: Mark every practice task with the real validator
+        run: docker compose exec -T api python - < api/evals/practice.py
+      - if: failure()
+        run: docker compose logs --tail 100

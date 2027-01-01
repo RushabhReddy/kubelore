@@ -115,6 +115,18 @@
 @keyframes reveal {
   from { opacity: 0; }
 }
+/* Once, when a practice task is solved */
+@keyframes flap {
+  0%, 100% { transform: rotate(0); }
+  50% { transform: rotate(38deg); }
+}
+@keyframes lift {
+  0%, 100% { transform: translateY(0); }
+  40%, 60% { transform: translateY(-7px); }
+}
+.celebrate { animation: lift 1s ease-in-out 150ms; }
+.celebrate .wing { transform-origin: 13px 29px; animation: flap 250ms ease-in-out 150ms 4; }
+
 /* While an answer is being prepared */
 @keyframes sniff {
   0%, 100% { transform: translateY(0) rotate(0); }
@@ -143,7 +155,7 @@
 .reveal { animation: reveal 250ms ease-out backwards; }
 
 @media (prefers-reduced-motion: reduce) {
-  .looking, .reveal, .thinking-mascot { animation: none; }
+  .looking, .reveal, .thinking-mascot, .celebrate, .celebrate .wing { animation: none; }
   .thinking-text { background: none; color: var(--muted); animation: none; }
 }
 

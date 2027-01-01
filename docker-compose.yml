@@ -1,4 +1,6 @@
 # For your own computer. Only the website is reachable, and only from this computer.
+name: kubelore
+
 x-safe: &safe
   security_opt: ["no-new-privileges:true"]
   cap_drop: [ALL]

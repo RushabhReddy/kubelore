@@ -9,6 +9,16 @@ RUN git init -q && git remote add origin https://github.com/yannh/kubernetes-jso
     mv "v$KUBERNETES_VERSION-standalone-strict" /schemas && test -f /schemas/deployment-apps-v1.json
 
 
+# The YAML validator. Built here because the released one was made with an old Go that has known flaws.
+FROM golang:1.27.5-alpine AS kubeconform
+ARG KUBECONFORM_COMMIT=02374e583d700721f57300fae78e11acd27ee539
+ADD https://github.com/yannh/kubeconform.git#$KUBECONFORM_COMMIT /src
+WORKDIR /src
+ENV CGO_ENABLED=0 GOFLAGS=-mod=mod
+RUN go get golang.org/x/text@v0.41.0 && \
+    go build -trimpath -ldflags "-s -w -X main.version=v0.8.0" -o /kubeconform ./cmd/kubeconform && /kubeconform -v
+
+
 FROM python:3.12-slim-trixie AS build
 COPY --from=ghcr.io/astral-sh/uv:0.14.0 /uv /bin/
 WORKDIR /app
@@ -26,7 +36,7 @@ FROM python:3.12-slim-trixie
 RUN apt-get update && apt-get upgrade -y && rm -rf /var/lib/apt/lists/*
 # A fixed number, so Kubernetes can confirm that it isn't root
 RUN useradd --system --uid 10001 --create-home app
-COPY --from=ghcr.io/yannh/kubeconform:v0.8.0 /kubeconform /usr/local/bin/
+COPY --from=kubeconform /kubeconform /usr/local/bin/
 COPY --from=schemas /schemas /data/schemas
 COPY --from=build /data/model /data/model
 COPY --from=build /app /app

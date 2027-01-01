@@ -34,6 +34,18 @@ data (runs once) → fills Postgres
 
 The check covers the structure of a file. It can't tell if an image exists, or if a file suits your cluster.
 
+## How good is it?
+
+Tested on recordings of failing Pods that aren't in its data. A second AI compared each answer with the known cause.
+
+| Exam | Right cause found |
+|---|---|
+| Common failures | 27 of 29 |
+| Misleading failures, such as a healthy database next to a broken setting | 12 of 15 |
+
+The harder exam was run before the last improvements, and its mistakes led to some of them. In most misses the answer was
+right in general but lacked a detail. The test is in [`api/evals/failures.py`](api/evals/failures.py).
+
 ## Run it
 
 You need Docker, [uv](https://docs.astral.sh/uv/), and free keys from [Groq](https://console.groq.com/keys) and [Google AI Studio](https://aistudio.google.com/apikey).
@@ -64,6 +76,15 @@ With the app running, this checks every practice task with the real validator:
 ```bash
 docker compose exec -T api python - < api/evals/practice.py
 ```
+
+## Pipeline
+
+[Every change](.github/workflows/pipeline.yml) goes through GitHub Actions:
+
+1. **Test** the website, API and data code, and check their packages for known flaws.
+2. **Check** the Dockerfiles for unsafe settings, and every commit for leaked keys.
+3. **Build** the three images and scan them.
+4. **Start** the whole app with a small sample of data, and use it from the outside. This needs no keys.
 
 ## Credits
 

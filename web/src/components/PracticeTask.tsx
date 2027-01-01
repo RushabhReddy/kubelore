@@ -6,6 +6,7 @@ import Markdown from "react-markdown";
 import { loadSolution, loadTask, markAnswer } from "@/chat/client";
 import type { Marked, TaskDetails } from "@/chat/types";
 import { CodeBlock } from "./CodeBlock";
+import { Mascot } from "./Mascot";
 import { Message } from "./Message";
 
 const button = "min-h-11 rounded-md border border-line px-4 text-sm transition-colors hover:bg-hover";
@@ -131,9 +132,12 @@ export function PracticeTask({ id, onAsk }: { id: string; onAsk: (question: stri
         <div ref={result} role="status" className="scroll-mb-6">
           {marked && (
             <div className="reveal mt-6 rounded-lg border border-line bg-surface p-5">
-              <h2 className={`text-lg font-medium ${marked.passed ? "text-success" : ""}`}>
-                {marked.passed ? "✓ Solved. Well done!" : "Not yet. Here’s what to look at:"}
-              </h2>
+              <div className="flex items-center gap-3">
+                {marked.passed && <div className="celebrate"><Mascot size={44} /></div>}
+                <h2 className={`text-lg font-medium ${marked.passed ? "text-success" : ""}`}>
+                  {marked.passed ? "Solved. Well done!" : "Not yet. Here’s what to look at:"}
+                </h2>
+              </div>
               {marked.problems.map((problem) => <p key={problem} className="mt-3 text-sm break-words text-danger">{problem}</p>)}
               <ul className="mt-3 space-y-2">
                 {marked.results.map((r) => (

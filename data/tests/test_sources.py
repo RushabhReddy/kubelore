@@ -47,3 +47,10 @@ def test_repeated_failures_are_kept_once(tmp_path):
     [passage] = failures.read(file)
     assert passage["title"] == "Out of memory (OOMKilled)"
     assert "phase" not in passage["content"]
+
+
+def test_outdated_answers_are_left_out():
+    old = ("apiVersion: extensions/v1beta1\nkind: Ingress", "kubectl get sa x -o jsonpath='{.secrets[0].name}'", "Run helm init")
+    fine = ("apiVersion: networking.k8s.io/v1", "extensions/v1beta1 was removed, use networking.k8s.io/v1", "kubectl get secrets")
+    assert all(stackoverflow.OUTDATED.search(text) for text in old)
+    assert not any(stackoverflow.OUTDATED.search(text) for text in fine)

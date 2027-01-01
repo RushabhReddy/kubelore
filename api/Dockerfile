@@ -31,7 +31,7 @@ RUN .venv/bin/python -c "from fastembed import TextEmbedding; TextEmbedding('BAA
 COPY src ./src
 
 
-FROM python:3.12-slim-trixie
+FROM python:3.12-slim-trixie AS final
 # Security fixes released since the base image was published
 RUN apt-get update && apt-get upgrade -y && rm -rf /var/lib/apt/lists/*
 # A fixed number, so Kubernetes can confirm that it isn't root

@@ -19,4 +19,5 @@ fi
 curl -sSfL -o downloads/so.parquet "$HF/mcipriano/stackoverflow-kubernetes-questions/resolve/$STACKOVERFLOW/data/kubernetes_dump.parquet"
 curl -sSfL -o downloads/train.jsonl "$HF/Sandeshparjanya/k8s-pod-failure-rca/resolve/$FAILURES/data/train.jsonl"
 
-uv run --group build python build.py downloads index "k8s-${DOCS:0:8}-so-${STACKOVERFLOW:0:8}-rca-${FAILURES:0:8}"
+# The number at the end goes up when the scripts change what gets in, so databases load it again
+uv run --group build python build.py downloads index "k8s-${DOCS:0:8}-so-${STACKOVERFLOW:0:8}-rca-${FAILURES:0:8}-2"

@@ -135,7 +135,8 @@ def respond(question: str, thread_id: str, owner: str):
             messages[-1] = {"role": "user", "content": f"{question}\n\n[Validator result for this YAML]\n{note}"}
 
     yield {"type": "step", "text": "Writing the answer"}
-    messages[-1] = {"role": "user", "content": messages[-1]["content"] + prompts.REMINDER}
+    messages[-1] = {"role": "user", "content": messages[-1]["content"]
+                    + prompts.REMINDER.format(kind=prompts.REMINDERS[plan.kind])}
     messages.insert(0, {"role": "system", "content": prompts.ANSWER.format(version=VERSION, sources=numbered(docs))})
     answer = ask(config.ANSWER_MODEL, messages)
 

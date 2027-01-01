@@ -59,3 +59,24 @@ def test_practice_shows_the_solution_only_when_asked(monkeypatch):
     assert "kind: Role" in client.get("/practice/role/solution").json()["solution"]
     assert client.get("/practice/unknown").status_code == 404
     assert client.post("/practice/role", json={"answer": "a" * 6001}).status_code == 422
+
+
+def test_odd_answers_still_get_a_reply(monkeypatch):
+    saved = []
+    monkeypatch.setattr(api.db, "save_attempt", lambda *attempt: saved.append(attempt))
+    monkeypatch.setattr(api.db, "progress", lambda _: {})
+    for answer in ("[" * 5900, "a\0b"):
+        assert client.post("/practice/role", json={"answer": answer}).json()["passed"] is False
+    assert saved[1][1] == "ab"  # Postgres can't store the character in between
+
+
+def test_secrets_in_feedback_are_hidden(monkeypatch):
+    saved = []
+    monkeypatch.setattr(api.db, "rate", lambda *values: saved.append(values) or True)
+    client.post("/feedback", json={"answer_id": str(uuid4()), "comment": "it ignored password=hunter2"})
+    assert saved[0][2] == "it ignored password=HIDDEN"
+
+
+def test_half_an_emoji_is_refused():
+    response = client.post("/practice/role", content=b'{"answer": "\\ud83d"}', headers={"Content-Type": "application/json"})
+    assert response.status_code == 422

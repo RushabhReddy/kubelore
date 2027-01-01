@@ -3,12 +3,14 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { loadPractice } from "@/chat/client";
+import { useTitle } from "@/chat/title";
 import type { Practice } from "@/chat/types";
 import { Message } from "./Message";
 
 export function PracticeHome() {
   const [practice, setPractice] = useState<Practice | null>(null);
   const [error, setError] = useState("");
+  useTitle("CKA practice");
 
   useEffect(() => {
     loadPractice().then(setPractice, (problem: Error) => setError(problem.message));

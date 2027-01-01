@@ -77,7 +77,7 @@ def mark(task: dict, answer: str) -> dict:
     problems = found["problems"]
     try:
         resources = [r for r in yaml.safe_load_all(answer) if isinstance(r, dict)]
-    except yaml.YAMLError:
+    except (yaml.YAMLError, RecursionError, ValueError):
         resources = []
     # The rules below are the only check for a kind that the validator has no schema for
     valid = found["status"] == "valid" or (found["status"] == "unchecked" and task.get("no_schema", False))

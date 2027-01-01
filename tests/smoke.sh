@@ -16,6 +16,11 @@ check "unknown pages are 404" test "$(curl -s -o /dev/null -w '%{http_code}' "$s
 check "the API can't be reached around the list of known paths" \
   test "$(curl -s -o /dev/null -w '%{http_code}' "$site/api/docs")" = 404
 
+check "other websites can't use the API" \
+  test "$(curl -s -o /dev/null -w '%{http_code}' -H 'Origin: https://example.com' "$site/api/chats")" = 403
+check "a made-up site name is refused" \
+  test "$(curl -s -o /dev/null -w '%{http_code}' -H 'Host: example.com' "$site/api/chats")" = 403
+
 solution=$(curl -sSf "$site/api/practice/role/solution" | jq '{answer: .solution}')
 check "a right answer passes the real validator" jq -e .passed <<<"$(send practice/role "$solution")"
 wrong=$(jq '.answer |= sub("verbs:"; "verb:")' <<<"$solution")

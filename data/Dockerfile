@@ -7,7 +7,7 @@ COPY pyproject.toml uv.lock ./
 RUN --mount=type=cache,target=/root/.cache/uv uv sync --frozen --no-default-groups
 
 
-FROM python:3.12-slim-trixie
+FROM python:3.12-slim-trixie AS final
 RUN apt-get update && apt-get upgrade -y && rm -rf /var/lib/apt/lists/*
 RUN useradd --system --uid 10001 --create-home app
 COPY --from=build /app/.venv /app/.venv

@@ -6,7 +6,6 @@ import { Shell } from "@/components/Shell";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Kubelore: Kubernetes assistant",
   description: "Understand Kubernetes, find out what's wrong, and get YAML that's been checked.",
 };
 
@@ -22,6 +21,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en">
       <body className="font-sans antialiased">
+        {/* Not in metadata, which would undo the title of each screen (see useTitle) */}
+        <title>Kubelore: Kubernetes assistant</title>
         <Shell />
         {children}
       </body>

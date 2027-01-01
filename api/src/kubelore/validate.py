@@ -31,6 +31,8 @@ def check(text: str) -> dict:
         documents = [d for d in yaml.safe_load_all(text) if d is not None]
     except yaml.YAMLError as error:
         return {"status": "invalid", "problems": [f"Not valid YAML: {str(error)[:300]}"]}
+    except (RecursionError, ValueError):  # Thousands of brackets, or a date such as 2026-99-99
+        return {"status": "invalid", "problems": ["Not valid YAML: it can't be read."]}
 
     # Helm values, Kustomize patches and short extracts have no schema to check against.
     if not documents or not all(isinstance(d, dict) and d.get("apiVersion") and d.get("kind") for d in documents):

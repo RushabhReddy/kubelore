@@ -1,10 +1,12 @@
-# Every pull request and every push to main is tested, built, scanned and started.
+# Every pull request and every push to main is tested, built, scanned and started. So is main, once a week.
 name: Pipeline
 
 on:
   pull_request:
   push:
     branches: [main]
+  schedule:
+    - cron: "0 6 * * 1" # Every Monday, because new flaws are found in old packages
 
 permissions:
   contents: read
@@ -96,7 +98,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [web, api, data]
+        part: [web, api, data, postgres]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -115,6 +117,7 @@ jobs:
           context: ${{ matrix.part }}
           tags: kubelore-${{ matrix.part }}
           outputs: type=docker,dest=/tmp/image.tar
+          no-cache-filters: final # Always gets the newest security fixes
           cache-from: type=gha,scope=${{ matrix.part }}
           cache-to: type=gha,scope=${{ matrix.part }},mode=max
       - name: Look for known flaws that have a fix

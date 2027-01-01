@@ -7,13 +7,13 @@ Every answer is based on real sources and links to them:
 | Source | Passages | Used for |
 |---|---|---|
 | [Kubernetes documentation](https://kubernetes.io/docs/) for 1.38 | 7,788 | The facts |
-| [Stack Overflow questions](https://huggingface.co/datasets/mcipriano/stackoverflow-kubernetes-questions), up to 2023 | 29,000 | Real problems and fixes |
+| [Stack Overflow questions](https://huggingface.co/datasets/mcipriano/stackoverflow-kubernetes-questions), up to 2023, without outdated ones | 27,769 | Real problems and fixes |
 | [Failing Pods](https://huggingface.co/datasets/Sandeshparjanya/k8s-pod-failure-rca) with events and logs | 1,422 | Recognising a failure |
 
 ## What's in it
 
 - **Chat** that explains, finds problems and writes checked YAML. Chats are saved, and you can search and delete them.
-- **CKA practice**: 22 original hands-on tasks, weighted like the exam. You write the YAML, and fixed rules mark it, not AI. Each
+- **CKA practice**: 23 original hands-on tasks, weighted like the exam. You write the YAML, and fixed rules mark it, not AI. Each
   task has a tested solution, and Kubelore suggests what to practise next.
 
 There's no login yet, so everyone who can open Kubelore sees the same chats. **Don't put it online before adding one.**
@@ -46,6 +46,12 @@ Tested on recordings of failing Pods that aren't in its data. A second AI compar
 The harder exam was run before the last improvements, and its mistakes led to some of them. In most misses the answer was
 right in general but lacked a detail. The test is in [`api/evals/failures.py`](api/evals/failures.py).
 
+It's a study and troubleshooting helper, not an authority. Explanations and quizzes are only spot-checked by hand, and the
+small backup model sometimes leaves out steps. Check a command before you use it on a cluster that matters. For the
+exam, practise on a real cluster too.
+
+Groq's free plan allows about 100 questions a day. After that the backup model answers.
+
 ## Run it
 
 You need Docker, [uv](https://docs.astral.sh/uv/), and free keys from [Groq](https://console.groq.com/keys) and [Google AI Studio](https://aistudio.google.com/apikey).
@@ -56,7 +62,7 @@ cp env.example .env        # add your keys and a database password
 docker compose up -d --build
 ```
 
-Open http://localhost:3100.
+Open http://localhost:3100. Requests from other websites are refused. If you use another address, set `SITE_HOST` in `.env`.
 
 ## Privacy
 
@@ -83,7 +89,7 @@ docker compose exec -T api python - < api/evals/practice.py
 
 1. **Test** the website, API and data code, and check their packages for known flaws.
 2. **Check** the Dockerfiles for unsafe settings, and every commit for leaked keys.
-3. **Build** the three images and scan them.
+3. **Build** the four images and scan them for known flaws. This also runs every Monday, because new flaws are found in old packages.
 4. **Start** the whole app with a small sample of data, and use it from the outside. This needs no keys.
 
 ## Credits

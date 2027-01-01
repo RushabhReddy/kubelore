@@ -4,13 +4,15 @@ from contextlib import asynccontextmanager
 from typing import Annotated, Literal
 from uuid import UUID
 
-from fastapi import Depends, FastAPI, HTTPException, Query, Response
+from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import StreamingResponse
-from pydantic import BaseModel, Field
+from pydantic import AfterValidator, BaseModel, Field
 
 from kubelore import db, practice
 from kubelore.assistant import respond
 from kubelore.embeddings import model
+from kubelore.secrets import hide_secrets
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 logger = logging.getLogger(__name__)
@@ -27,20 +29,31 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="Kubelore", lifespan=lifespan)
 
+
+@app.exception_handler(RequestValidationError)
+async def refuse(_: Request, __: RequestValidationError):
+    """FastAPI would send the whole message back, and fails at that when it holds half an emoji."""
+    return Response(status_code=422)
+
+
 # Everything belongs to this one person until there's a login. Don't put Kubelore online before that:
 # every visitor would see the same chats.
 OWNER = "local"
 
 
+# Postgres can't store this character, which can slip in when someone copies from a terminal
+Text = Annotated[str, AfterValidator(lambda text: text.replace("\0", ""))]
+
+
 class Question(BaseModel):
-    question: str = Field(min_length=1, max_length=8000)
+    question: Text = Field(min_length=1, max_length=8000)
     thread_id: str = Field(min_length=1, max_length=64)
 
 
 class Feedback(BaseModel):
     answer_id: UUID
     score: Literal[0, 1] | None = None
-    comment: str = Field(default="", max_length=2000)
+    comment: Text = Field(default="", max_length=2000)
 
 
 @app.get("/health")
@@ -74,12 +87,12 @@ def chat(body: Question):
 
 @app.post("/feedback", status_code=204)
 def feedback(body: Feedback):
-    if not db.rate(str(body.answer_id), body.score, body.comment.strip()):
+    if not db.rate(str(body.answer_id), body.score, hide_secrets(body.comment.strip())[0]):
         raise HTTPException(404)
 
 
 @app.get("/chats")
-def list_chats(words: str = Query(default="", max_length=100)):
+def list_chats(words: Annotated[Text, Query(max_length=100)] = ""):
     return db.chats(OWNER, words.strip())
 
 
@@ -98,7 +111,7 @@ def delete_chat(chat_id: str):
 
 
 class Attempt(BaseModel):
-    answer: str = Field(min_length=1, max_length=6000)
+    answer: Text = Field(min_length=1, max_length=6000)
 
 
 def find_task(task_id: str) -> dict:

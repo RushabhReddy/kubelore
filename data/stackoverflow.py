@@ -10,6 +10,16 @@ from urllib.parse import quote_plus
 
 from pyarrow import parquet
 
+# Answers with these no longer work, and an AI would repeat them
+OUTDATED = re.compile(r"""
+    apiVersion:\s*["']?(?:extensions/v1beta1 | apps/v1beta[12] | batch/v1beta1 | batch/v2alpha1 | policy/v1beta1
+      | autoscaling/v2beta[12] | (?:networking|rbac\.authorization|apiextensions|storage|admissionregistration
+      | certificates)\.k8s\.io/v1(?:alpha|beta)1)                                  # removed versions
+  | \.secrets\[                                                                   # tokens of service accounts
+  | PodSecurityPolic | \bheapster\b | \btiller\b | helm\ init\b
+  | --generator= | kubectl\ rolling-update | \bget\b.*\ --export\b
+""", re.IGNORECASE | re.VERBOSE)
+
 
 class Text(HTMLParser):
     """Keeps the text of a post, with its code blocks marked as code."""
@@ -71,7 +81,7 @@ def read(file: Path) -> list[dict]:
         question, answer = text_of(row["Question"]), text_of(row["Answer"])
         title = title_of(question)
         # Very short answers are mostly "this worked, thanks" or a link
-        if len(answer) < 120 or len(title) < 15:
+        if len(answer) < 120 or len(title) < 15 or OUTDATED.search(answer):
             continue
         passages.append({
             "source": "stackoverflow",

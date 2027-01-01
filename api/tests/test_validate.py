@@ -65,3 +65,8 @@ def test_finds_pasted_yaml():
 def test_kinds_without_a_schema_are_not_called_mistakes(kubeconform, version, kind, status):
     kubeconform({"status": "statusSkipped", "version": version, "kind": kind, "name": "x"})
     assert check(POD)["status"] == status
+
+
+@pytest.mark.parametrize("text", ["[" * 5900, "day: 2026-99-99"])
+def test_files_that_break_the_reader_are_mistakes(text):
+    assert check(text)["status"] == "invalid"

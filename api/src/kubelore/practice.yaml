@@ -554,6 +554,63 @@
                     port:
                       number: 80
 
+- id: gateway
+  no_schema: true
+  domain: Networking
+  title: Send a web address to a Service with Gateway API
+  minutes: 8
+  docs: https://kubernetes.io/docs/concepts/services-networking/gateway/
+  task: |
+    The cluster has a GatewayClass called `public`. Create both of these in one file, separated by `---`:
+
+    - a Gateway called `web` that uses it, with one listener called `http` for HTTP on port 80
+    - an HTTPRoute called `shop` that belongs to that Gateway, and sends every request for `shop.example.com` to port
+      80 of the Service `shop-web`
+  checks:
+    - says: The Gateway uses the class `public`
+      in: Gateway/web
+      has: {apiVersion: gateway.networking.k8s.io/v1, spec: {gatewayClassName: public}}
+    - says: It listens for HTTP on port 80
+      in: Gateway/web
+      has: {spec: {listeners: [{name: http, protocol: HTTP, port: 80}]}}
+    - says: The HTTPRoute belongs to the Gateway `web`
+      in: HTTPRoute/shop
+      has: {apiVersion: gateway.networking.k8s.io/v1, spec: {parentRefs: [{name: web}]}}
+    - says: It's only for `shop.example.com`
+      in: HTTPRoute/shop
+      exact: true
+      has: {spec: {hostnames: [shop.example.com]}}
+    - says: Every request goes to port 80 of `shop-web`
+      in: HTTPRoute/shop
+      exact: true
+      default: {spec: {rules: [{matches: [{path: {type: PathPrefix, value: /}}]}]}}
+      has: {spec: {rules: [{matches: [{path: {type: PathPrefix, value: /}}], backendRefs: [{name: shop-web, port: 80}]}]}}
+  solution: |
+    apiVersion: gateway.networking.k8s.io/v1
+    kind: Gateway
+    metadata:
+      name: web
+    spec:
+      gatewayClassName: public
+      listeners:
+        - name: http
+          protocol: HTTP
+          port: 80
+    ---
+    apiVersion: gateway.networking.k8s.io/v1
+    kind: HTTPRoute
+    metadata:
+      name: shop
+    spec:
+      parentRefs:
+        - name: web
+      hostnames:
+        - shop.example.com
+      rules:
+        - backendRefs:
+            - name: shop-web
+              port: 80
+
 - id: deny-all
   domain: Networking
   title: Block all incoming traffic

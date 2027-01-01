@@ -4,10 +4,22 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import Markdown from "react-markdown";
 import { loadSolution, loadTask, markAnswer } from "@/chat/client";
+import { useTitle } from "@/chat/title";
 import type { Marked, TaskDetails } from "@/chat/types";
 import { CodeBlock } from "./CodeBlock";
 import { Mascot } from "./Mascot";
 import { Message } from "./Message";
+
+/** Keeps unfinished work in this browser, so it's still there after asking for help. */
+const drafts = {
+  key: (id: string) => `draft:${id}`,
+  read(id: string) {
+    try { return localStorage.getItem(this.key(id)); } catch { return null; }
+  },
+  save(id: string, text: string) {
+    try { localStorage.setItem(this.key(id), text); } catch { /* Storage is full or turned off */ }
+  },
+};
 
 const button = "min-h-11 rounded-md border border-line px-4 text-sm transition-colors hover:bg-hover";
 
@@ -25,12 +37,13 @@ export function PracticeTask({ id, onAsk }: { id: string; onAsk: (question: stri
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const result = useRef<HTMLDivElement>(null);
+  useTitle(task?.title);
 
   useEffect(() => {
     loadTask(id).then(
       (found) => {
         setTask(found);
-        setAnswer(found.answer ?? found.starter);
+        setAnswer(drafts.read(id) ?? found.answer ?? found.starter);
       },
       (problem: Error) => setFailed(problem.message),
     );
@@ -39,6 +52,12 @@ export function PracticeTask({ id, onAsk }: { id: string; onAsk: (question: stri
   useEffect(() => {
     if (marked) result.current?.scrollIntoView({ block: "nearest" });
   }, [marked]);
+
+  function write(text: string) {
+    setAnswer(text);
+    drafts.save(id, text);
+    setMarked(null); // It no longer belongs to this answer
+  }
 
   async function run(action: () => Promise<void>) {
     setBusy(true);
@@ -99,10 +118,7 @@ export function PracticeTask({ id, onAsk }: { id: string; onAsk: (question: stri
             autoCorrect="off"
             wrap="off"
             placeholder="apiVersion: …"
-            onChange={(e) => {
-              setAnswer(e.target.value);
-              setMarked(null); // It no longer belongs to this answer
-            }}
+            onChange={(e) => write(e.target.value)}
             onKeyDown={(e) => {
               if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
               // Starts the next line as far in as this one. insertText keeps undo working.
@@ -118,7 +134,7 @@ export function PracticeTask({ id, onAsk }: { id: string; onAsk: (question: stri
             </button>
             <button type="button" disabled={busy || !answer.trim()} onClick={askForHelp} className={`${button} disabled:text-muted`}>Ask Kubelore</button>
             {answer !== task.starter && (
-              <button type="button" onClick={() => { setAnswer(task.starter); setMarked(null); }} className={button}>Start over</button>
+              <button type="button" onClick={() => write(task.starter)} className={button}>Start over</button>
             )}
             {!solution && (
               <button type="button" disabled={busy} onClick={() => run(async () => setSolution((await loadSolution(id)).solution))} className={button}>

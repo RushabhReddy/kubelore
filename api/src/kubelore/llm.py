@@ -8,8 +8,9 @@ logger = logging.getLogger(__name__)
 
 # Both offer the same kind of API as OpenAI. No OpenAI account is used.
 groq = OpenAI(api_key=config.GROQ_API_KEY, base_url="https://api.groq.com/openai/v1", max_retries=0, timeout=40)
+# Last in line, so it waits a little when its limit per minute is reached
 gemini = OpenAI(api_key=config.GOOGLE_API_KEY, base_url="https://generativelanguage.googleapis.com/v1beta/openai/",
-                max_retries=2, timeout=60)
+                max_retries=5, timeout=60)
 
 
 class NoAnswer(Exception):

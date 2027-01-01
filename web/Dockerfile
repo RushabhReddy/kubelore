@@ -11,7 +11,7 @@ ENV NEXT_TELEMETRY_DISABLED=1
 RUN npm run build
 
 
-FROM node:22-alpine
+FROM node:22-alpine AS final
 
 # Security fixes since the base image was published. The server doesn't need npm or yarn.
 RUN apk upgrade --no-cache && \

@@ -115,6 +115,7 @@
 @keyframes reveal {
   from { opacity: 0; }
 }
+
 /* Once, when a practice task is solved */
 @keyframes flap {
   0%, 100% { transform: rotate(0); }

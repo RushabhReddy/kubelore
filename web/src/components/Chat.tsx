@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { askQuestion, loadChat, newId } from "@/chat/client";
+import { useTitle } from "@/chat/title";
 import type { Turn } from "@/chat/types";
 import { Composer } from "./Composer";
 import { Icon } from "./Icon";
@@ -36,6 +37,7 @@ export function Chat({ id: chatId, first, onStart, onSaved, onNewChat }: Props) 
 
   const last = turns.at(-1);
   const busy = last?.status === "running";
+  useTitle(turns[0]?.question.split("\n")[0]);
 
   useEffect(() => {
     if (chatId && chatId === threadId.current) return;

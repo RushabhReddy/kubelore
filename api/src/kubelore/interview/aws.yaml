@@ -1,0 +1,270 @@
+# Interview questions with an answer as a good candidate would say it. [Your example: ...] is for people to fill in themselves.
+# Checked against the AWS documentation in January 2027.
+cost:
+  - question: How do you reduce AWS costs without hurting performance?
+    answer: |
+      I start by looking at where the money goes, in Cost Explorer, because it's usually a few services. Then I do the safe things first: delete what nobody uses, like old EBS volumes, snapshots and load balancers, and stop test servers at night. After that I right-size: if a server uses 10% of its CPU for weeks, it can be smaller. And only when the usage is stable, I'd commit to Savings Plans, because otherwise you commit to waste.
+
+      [Your example: something you switched off or made smaller, and what it saved]
+  - question: Which tools do you use to see and predict AWS costs?
+    answer: |
+      Cost Explorer for what we spent and the forecast, and AWS Budgets to get an alert before we go over. Compute Optimizer suggests better sizes. The most important part is tags, like team and environment, because without them you see a big number but not who it belongs to. For Terraform changes there's also Infracost, which shows the price in the pull request.
+  - question: What's the difference between Spot Instances, Reserved Instances and Savings Plans?
+    answer: |
+      Spot is unused capacity, up to 90% cheaper, but AWS can take it back with two minutes' warning. So it's for work that can be interrupted, like build jobs or batch processing.
+
+      Reserved Instances and Savings Plans are a promise for one or three years, in return for a lower price. Reserved Instances are tied to a type of instance. A Compute Savings Plan is more flexible: you promise an amount per hour, and it works for any instance type and region, and also for Fargate and Lambda. So I'd normally choose the Savings Plan, and only for the part that always runs.
+  - question: How can Lambda help to save costs?
+    answer: |
+      In two ways. For work that runs now and then, Lambda can replace a server that's idle most of the day, because you only pay while it runs. And it can clean up: a function on a schedule that stops test servers in the evening, or finds volumes that aren't attached to anything. But for constant heavy traffic, containers or EC2 can be cheaper, so I'd calculate it first.
+  - question: How do you lower S3 costs without deleting data?
+    answer: |
+      First I'd use Storage Lens to see which buckets are big. Then I'd move old data to cheaper classes with a lifecycle rule, for example to Standard-IA after 30 days and to Glacier after 90. If nobody knows how it's used, Intelligent-Tiering decides by itself.
+
+      Two things are often forgotten: old versions in a bucket with versioning, and uploads that were never finished. Both cost money and you don't see them in a normal list. And I'd check the price for reading the data back before I put anything in Glacier.
+
+security:
+  - question: What's the difference between GuardDuty, Security Hub and Shield?
+    answer: |
+      GuardDuty looks for attacks. It reads logs, like CloudTrail and network traffic, and warns you about suspicious things, such as a server talking to a known bad address. Security Hub brings the findings of GuardDuty and other tools together, and checks your account against best practices. Shield protects against DDoS attacks. The standard version is free and always on.
+
+      So in short: GuardDuty detects, Security Hub gives the overview, and Shield blocks floods of traffic.
+  - question: What are IAM users, groups, roles and policies?
+    answer: |
+      A policy says what's allowed. A user is a person or program with a fixed login. A group is a set of users that get the same policies. A role has no password or fixed keys: someone or something takes it on for a short time and gets temporary keys.
+
+      I use roles wherever I can, for EC2, Lambda and for the pipeline, because keys that expire can't be stolen for long. For people, I'd use IAM Identity Center instead of creating users.
+  - question: What's the difference between AWS managed, customer managed and inline policies?
+    answer: |
+      AWS managed ones are ready-made. They're easy, but usually allow more than you need. Customer managed ones are mine: I can limit them to exact actions and resources, and use them in several places. An inline policy sits inside one role and disappears with it. I mostly use customer managed policies. Inline is fine when a right should never be used anywhere else.
+  - question: How do you give permissions to hundreds of people at once?
+    answer: |
+      Not one by one. I'd use IAM Identity Center, connected to the company's login, such as Entra ID or Google. Then I give permission sets to groups, like developers or support, for the right accounts. When someone joins or leaves, it's handled in one place. With plain IAM, the same idea is groups. And I start with few rights and add what's missing, not the other way round.
+  - question: An application on EC2 needs to read from S3. How do you give it access?
+    answer: |
+      With an IAM role attached to the instance. The role allows only `s3:GetObject` on that bucket, and the application gets temporary keys by itself. I'd never put access keys on the server, because they leak into code, backups and images. I'd also require IMDSv2, which makes it harder to steal those temporary keys through a bug in the application.
+  - question: An application in one AWS account needs a bucket in another account. How do you set that up?
+    answer: |
+      Both sides have to agree. In the account of the application, the role gets permission to read that bucket. In the account of the bucket, the bucket policy allows that exact role. The other way is a role in the bucket's account that the application takes on with `sts:AssumeRole`.
+
+      What people forget is encryption: if the bucket uses its own KMS key, the key policy has to allow that role too. Otherwise you get "Access Denied" although the bucket policy looks right.
+  - question: What is a cross-account role, and how do you configure it?
+    answer: |
+      It's a role in one account that someone from another account can use. It has two parts: the trust policy says who may take it on, and the permission policy says what they can do then. The person or program in the other account also needs the right to call `sts:AssumeRole`. For an outside company I'd add an external ID, so that nobody can trick them into using it for someone else.
+  - question: How would you manage 30 AWS accounts?
+    answer: |
+      With AWS Organizations, and Control Tower if we start fresh. I'd group the accounts, for example production, test and security, and set limits with service control policies, like "nobody can switch off CloudTrail". People log in through IAM Identity Center, and all logs go to one separate account. The accounts themselves are created with code, so they all start with the same settings. One bill for all of them also gives better discounts.
+  - question: What happens when your browser opens a site with HTTPS?
+    answer: |
+      The browser connects and says which kinds of encryption it knows. The server sends its certificate, which proves that it really is that site. The browser checks that it's signed by someone it trusts, that it isn't expired, and that the name matches. Then both agree on a secret key, and everything after that is encrypted with it.
+
+      On AWS I'd get the certificate from ACM and put it on the load balancer or CloudFront, because ACM also renews it. An expired certificate is a very avoidable outage.
+
+servers:
+  - question: What do the status checks of an EC2 instance mean?
+    answer: |
+      There are two you always see. The system check is about AWS's side: the hardware, power and network under your server. The instance check is about my side: does the operating system answer? There's also a third one for attached EBS volumes.
+
+      If the system check fails, I'd stop and start the instance, because then it moves to other hardware. A reboot doesn't do that. If the instance check fails, I'd look at the system log, because it's often a full disk, no memory or a mistake in `fstab`.
+  - question: An EC2 instance can't be reached. How do you troubleshoot it?
+    answer: |
+      First the status checks, so I know if it's AWS, the system or the network. If both are fine, I follow the path: does it have a public IP, does the route table lead to an internet gateway, does the security group allow my IP, and does the network ACL allow it in both directions?
+
+      If all of that is right, the problem is on the server. I'd try Session Manager, because it doesn't need an open port, and check the system log and the CPU credits if it's a small `t` instance.
+
+      [Your example: a server you couldn't reach, and what it was]
+  - question: You lost the private key of an EC2 instance. What do you do?
+    answer: |
+      AWS doesn't keep it, so I can't download it again. If Session Manager works, I log in with that and add a new public key to `authorized_keys`. That's the easy way.
+
+      If not, I stop the instance, attach its disk to another server, add the new key there, and put the disk back. I'd check first that there's nothing on instance storage, because that's lost when you stop it. And afterwards I'd switch to Session Manager, so that we don't depend on key files at all.
+  - question: How do you access a server in a private subnet?
+    answer: |
+      I prefer Session Manager. The server needs the agent and the right role, and no port has to be open, and every session can be logged. It reaches AWS through a NAT gateway or VPC endpoints. The older way is a bastion host: a small server in the public subnet that you jump through with `ssh -J`. A VPN is the third option, if many people need it. With a bastion you have one more server to patch and protect.
+  - question: An application on EC2 is slow. How do you find out why?
+    answer: |
+      I'd first look at when it started and what changed. Then from the outside in: the load balancer shows response times and errors, so I know if it's all requests or some. Then the server: CPU, memory, disk and network. Memory and disk space aren't in CloudWatch by default, you need the CloudWatch agent for that.
+
+      If the server is bored, it's waiting for something, and that's usually the database. Two traps on AWS are a `t` instance that used up its CPU credits, and an EBS volume at its IOPS limit.
+  - question: How do you set up Auto Scaling based on CPU?
+    answer: |
+      I make a launch template, then an Auto Scaling group over at least two zones, with a minimum and a maximum. Then I add a target tracking policy, for example "keep the average CPU at 50%", and AWS adds and removes servers by itself. I connect it to the load balancer's health check, so that broken ones are replaced.
+
+      The application can't keep sessions or files on the server, because any server can disappear. And if a new server needs five minutes to start, I scale earlier, or use a prepared image.
+  - question: How do you handle a sudden traffic spike?
+    answer: |
+      Auto Scaling helps, but it needs minutes, so it's not enough alone. I'd put CloudFront in front, so that most requests never reach the servers, and cache what we read often. If I know about it, like a sale, I scale up before. And I look at the weakest part, which is often the database: a read replica, or RDS Proxy for too many connections. Work that can wait goes into an SQS queue.
+  - question: How would you deploy a 3-tier application on AWS?
+    answer: |
+      The load balancer goes in public subnets, over at least two zones. The application servers are in private subnets, in an Auto Scaling group. The database is RDS with Multi-AZ, in its own private subnets.
+
+      The security groups form a chain: the internet only reaches the load balancer, only the load balancer reaches the servers, and only the servers reach the database. Everything is in Terraform, and the password is in Secrets Manager.
+  - question: How do you give an EC2 instance a second private IP that survives a reboot?
+    answer: |
+      In AWS I assign it to the network interface, in the console or with `aws ec2 assign-private-ip-addresses`. It stays assigned after a reboot. But the operating system has to know it too. Amazon Linux usually picks it up by itself. On other systems I add it to the network configuration, like netplan on Ubuntu, because with only `ip addr add` it's gone after the next reboot.
+  - question: Can you make an EBS volume smaller?
+    answer: |
+      No, you can only make it bigger. To get a smaller one, I create a new small volume, copy the data with `rsync`, and swap them. I'd take a snapshot first and do the last copy while the application is stopped. A snapshot doesn't help to shrink it, because a volume made from it has to be at least as big. That's why I start small: growing works while it's running.
+  - question: How do you add a new EBS volume to a server?
+    answer: |
+      I create it in the same availability zone, otherwise it can't be attached. After attaching, `lsblk` shows its name. If it's really new, I make a file system with `mkfs -t xfs`. I check with `file -s` first, because `mkfs` on a disk with data deletes it. Then I mount it, and add it to `/etc/fstab` with its UUID and `nofail`, so the server still boots if the volume is missing.
+  - question: When do you use EBS, EFS or S3?
+    answer: |
+      EBS is the disk of one server: fast, and good for databases. EFS is a shared folder that many servers can use at once, over the network, and it grows by itself. S3 isn't a disk. It stores whole files over the internet, it's cheap and nearly unlimited, so it's for backups, images, logs and static websites. If I have the choice, I design for S3, because it's the cheapest and the easiest to run.
+  - question: How do you get a shell in a container that runs on ECS?
+    answer: |
+      With ECS Exec: `aws ecs execute-command --cluster prod --task <task-id> --container app --interactive --command "/bin/sh"`. It has to be switched on for the service, the task role needs the permissions for Session Manager, and I need its plugin on my computer. It's only for looking around. If I fix something by hand in there, it's gone with the next deployment.
+
+networking:
+  - question: What is a VPC, and what are its main parts?
+    answer: |
+      It's my own private network in AWS. It has an IP range, and I divide it into subnets, each in one availability zone. Route tables decide where traffic goes. An internet gateway connects it to the internet, and a NAT gateway lets private servers go out. Security groups and network ACLs decide what's allowed. I plan the IP range at the start, so it doesn't overlap with our other networks, because that's hard to change later.
+  - question: What makes a subnet public or private?
+    answer: |
+      Only the route table. If it has a route for `0.0.0.0/0` to an internet gateway, it's public. If not, it's private. There's no setting called "public". And a server in a public subnet still needs a public IP to be reached. I put only load balancers in public subnets, and the servers and databases in private ones.
+  - question: What's the difference between an internet gateway and a NAT gateway?
+    answer: |
+      An internet gateway works in both directions: servers with a public IP can go out, and people can come in. A NAT gateway only lets private servers go out, for example for updates, and nobody can start a connection from outside. The internet gateway itself is free. NAT costs money per hour and per gigabyte, and it's a well-known surprise on the bill. For high availability you want NAT in every zone.
+  - question: A server in a private subnet needs updates, but you can't use a NAT gateway. What are the options?
+    answer: |
+      For AWS services I'd use VPC endpoints. The one for S3 is free, and Amazon Linux gets its packages from S3, so updates already work with that. Other options are a proxy, or our own copy of the packages, for example in CodeArtifact. With IPv6 there's the egress-only internet gateway, which is like NAT but free.
+
+      My favourite is different: build the image with everything in it before, so the server doesn't have to download anything.
+  - question: How can servers reach S3 without going over the internet?
+    answer: |
+      With a gateway endpoint for S3. It's free: I create it in the VPC and it adds a route to the route tables. Then the traffic stays inside AWS, and it also saves NAT costs. In the bucket policy I can even say that the bucket only accepts requests from that endpoint. If I need to reach S3 from our office over a VPN, I need an interface endpoint instead, and that one costs money.
+  - question: What's the difference between a security group and a network ACL?
+    answer: |
+      A security group protects a server, and a network ACL protects a whole subnet. The security group remembers connections, so the answer may always go back. The network ACL doesn't, so I have to allow both directions, including the high ports for the answers. And a security group can only allow, while an ACL can also block, for example one IP address. Daily work is nearly always security groups.
+  - question: The security group allows port 80, but the network ACL blocks it. Does the request arrive?
+    answer: |
+      No. Both have to allow it, and the ACL comes first, because it's at the edge of the subnet. The other way round is the sneakier problem: the ACL lets the request in but not the answer out, and then it just times out. To find that, I'd use the VPC flow logs, which show `REJECT`, or the Reachability Analyzer.
+  - question: When do you use VPC peering, and when a Transit Gateway?
+    answer: |
+      Peering connects two VPCs directly. It's simple and cheap, but it isn't passed on: if A is connected to B, and B to C, then A still can't reach C. With ten VPCs that becomes a lot of connections. A Transit Gateway is a central hub: everyone connects once, and VPNs too. It costs more. So for two or three VPCs I use peering, and for a growing company the Transit Gateway.
+  - question: How do you set up VPC peering?
+    answer: |
+      First I check that the IP ranges don't overlap, because then it's impossible. Then one side sends the request, and the other side accepts it. After that I add routes on both sides, and allow the traffic in the security groups. If it doesn't work, it's nearly always a missing route on one side. If I want names to resolve to private addresses, I also switch on DNS resolution for the peering.
+  - question: What's the difference between a private, public and Elastic IP?
+    answer: |
+      A private IP is for inside the network and stays with the server. A public IP comes from AWS and changes when you stop and start the instance. An Elastic IP is a public one that's mine until I give it back, so I can move it to another server. All public IPv4 addresses cost money now, used or not, so I clean them up. Usually I don't need one per server: a load balancer with a DNS name is better.
+  - question: When do you use an Application Load Balancer, and when a Network Load Balancer?
+    answer: |
+      An ALB understands HTTP. It can send `/api` to one service and `/images` to another, it handles certificates, and it works with WAF. So it's my default for websites and APIs. An NLB works a level lower, with TCP and UDP. It's extremely fast and can have a fixed IP, so I take it for things that aren't HTTP, such as a game server or a database, or when a customer has to allow our IP. The Classic one is old, and I'd only see it in old setups.
+  - question: The load balancer shows high latency. What do you check?
+    answer: |
+      The load balancer itself only adds a few milliseconds, so I look behind it. In CloudWatch, `TargetResponseTime` tells me if the servers are slow. Then I check whether all of them are healthy, because if half are out, the others get double the traffic. The access logs show which address is slow. If it's only one page, it's probably a slow query. If it's everything, it's the servers, the database or a recent release.
+  - question: Your VPC is running out of IP addresses. What do you do?
+    answer: |
+      I can't change the existing range, but I can add a second one to the same VPC and create new subnets there. That's the quick fix. With EKS it happens a lot, because every Pod gets an IP from the VPC. There I'd give the Pods their own range, such as `100.64.0.0/16`, or use IPv6. I'd also look for waste, like old network interfaces. The largest range is a /16, about 65,000 addresses, so for more I need another range.
+  - question: How do you build a highly available network on AWS?
+    answer: |
+      Everything twice, in at least two availability zones: public and private subnets in each, one NAT gateway per zone, a load balancer over all of them, and the database with Multi-AZ. Then one zone can fail and we stay online. The part people forget is capacity: if one zone is gone, the rest has to carry the full load. And I'd test it, by really switching off one side, because otherwise it's just a drawing.
+
+storage:
+  - question: What is S3, and what do you use it for?
+    answer: |
+      It's storage for files, which are called objects, in buckets. You don't manage servers or disk sizes, and it's designed so that you practically never lose data. I use it for backups, logs, static websites, files that users upload, and the Terraform state. It isn't a normal disk: you can't change a part of a file, you upload it again.
+  - question: Which storage classes does S3 have, and when do you use them?
+    answer: |
+      Standard is for data we use all the time. Standard-IA is cheaper to store, but you pay to read it, so it's for things you need once a month. One Zone-IA is cheaper still, but only in one zone, so only for data I can make again. Then there's Glacier: Instant is for rare but quick access, Flexible takes minutes to hours, and Deep Archive takes hours and is the cheapest, for example for records you must keep for years. If I don't know the pattern, I use Intelligent-Tiering.
+  - question: What's the largest file you can put in S3, and how do you upload large files?
+    answer: |
+      One object can be up to 50 TB. It was 5 TB for a long time, until the end of 2025, so many people still say that. A single upload request can only be 5 GB, so bigger files need multipart upload: the file is cut into parts, they're sent at the same time, and only a failed part is sent again. `aws s3 cp` does that automatically. I also add a lifecycle rule that removes unfinished uploads, because you pay for those.
+  - question: You uploaded a file to S3, but the browser says "Access Denied". Why?
+    answer: |
+      That's the normal behaviour, because buckets are private. Block Public Access is on by default, and it wins over everything else. It could also be a file that doesn't exist: if you aren't allowed to list the bucket, S3 says 403 and not 404. Or it's encrypted with a KMS key that I can't use.
+
+      I wouldn't make the bucket public to fix it. For one person I'd create a pre-signed URL, and for a website I'd put CloudFront in front.
+  - question: What is a pre-signed URL?
+    answer: |
+      It's a link to one private file that works only for a limited time. My application creates it with its own rights, and whoever has the link can download the file, or upload one. It's great for user uploads, because the file goes straight to S3 and not through our servers. The link is like a key, so I keep it short, maybe 10 minutes, and I don't write it in logs.
+  - question: How do you make sure nobody can see sensitive files in S3?
+    answer: |
+      I switch on Block Public Access for the whole account, not just for one bucket. Then only the roles that need it get access, and the bucket policy refuses requests without HTTPS. Encryption is on by default, and for very sensitive data I'd use my own KMS key, because then I can also see and control who decrypts it. IAM Access Analyzer tells me if something is shared by mistake.
+  - question: Someone deleted important files from S3. How do you get them back, and how could you have prevented it?
+    answer: |
+      If versioning was on, they aren't really gone. S3 only adds a delete marker, and I remove that marker to get the file back. Without versioning I need a backup or a replica, because AWS can't restore it.
+
+      To prevent it: versioning on, only a few roles may delete, and for very important data Object Lock, so that nobody can delete it for a certain time. CloudTrail can show who did it, but only if data events were switched on before.
+  - question: How does a lifecycle policy work in S3?
+    answer: |
+      It's a set of rules that move or delete files by age. For example: logs go to Standard-IA after 30 days, to Glacier after 90, and are deleted after a year. I can limit it to a folder or a tag. With versioning I add a rule for old versions too, otherwise they stay forever. And I read a new rule twice before I save it, because it really deletes, without asking.
+  - question: How do you run a Lambda function when a file is uploaded to S3?
+    answer: |
+      I add an event notification to the bucket, for "object created", maybe only for `.jpg` files, and choose the function. The bucket needs permission to call it. The classic mistake is a loop: the function writes its result into the same bucket, which starts it again, and that gets expensive. So I write to another bucket. For many files I'd put an SQS queue in between, so nothing is lost when it fails.
+  - question: How do you copy a bucket to another region automatically?
+    answer: |
+      With Cross-Region Replication. Both buckets need versioning, and S3 needs a role that may read from one and write to the other. Then I create the rule, for everything or for one folder. It only copies new files. For those that are already there, I use S3 Batch Replication. And a deletion isn't copied unless I ask for it, which is good: otherwise a mistake would be copied too.
+
+delivery:
+  - question: Your website is in S3 and has users all over the world. How do you make it fast?
+    answer: |
+      I put CloudFront in front. It keeps copies in edge locations near the users, so someone in India doesn't wait for a server in the US. The bucket stays private, and only CloudFront may read it, with Origin Access Control. I give files long caching and put a version in their names, so a new release shows up immediately. That's cheaper and faster than clearing the cache every time.
+  - question: What's the difference between a region, an availability zone and an edge location?
+    answer: |
+      A region is a place in the world, like Mumbai. It has several availability zones, which are separate data centres with their own power, close enough for a fast connection. I use at least two, so that one can fail. Edge locations are much smaller and in many more cities. They keep copies of content for CloudFront and answer DNS for Route 53. So zones are for staying online, and edges are for being fast.
+  - question: What is Route 53, and how do you set up failover with it?
+    answer: |
+      It's the DNS service of AWS: it turns a name into an address. I create a hosted zone and enter its name servers where I bought the domain. For failover I make two records with the same name, a primary and a secondary, and a health check on the primary. If that fails, Route 53 gives out the second address. I keep the TTL short, like 60 seconds, because people keep the old answer for that long.
+  - question: How do you upload a website to S3 from a CI/CD pipeline?
+    answer: |
+      After the tests and the build, the pipeline runs `aws s3 sync dist/ s3://my-site --delete`, and then clears the CloudFront cache for the start page. The login matters most: I use OIDC, so that GitHub gets a temporary role, and no AWS keys are saved there. That role can only write to this one bucket, and only from the main branch.
+
+      [Your example: a pipeline you built, and what it deployed]
+
+monitoring:
+  - question: What do you use CloudWatch for?
+    answer: |
+      For metrics, logs and alarms. AWS services send metrics by themselves, like CPU for EC2 or errors for a load balancer. What's missing is memory and disk space of a server, and for those I install the CloudWatch agent. I can also send my own numbers, for example orders per minute. That's often the best alarm, because if orders stop, something is broken, even if all servers look healthy.
+  - question: How do you set up monitoring for an EC2 server?
+    answer: |
+      I install the agent for memory, disk and logs, and give the server a role for it. Then I make alarms for what really needs someone: status check failed, disk over 80%, or CPU over 90% for ten minutes. They go through SNS to Slack or the phone. And a small dashboard with the load balancer, the servers and the database on one page. I keep the alarms few, because if there are too many, people stop looking.
+  - question: How do you collect the logs of an application in CloudWatch?
+    answer: |
+      On a server, the CloudWatch agent reads the log file and sends it to a log group. On ECS it's the `awslogs` driver, and Lambda does it by itself. I always set how long to keep them, because the default is forever, and that costs money. If the logs are in JSON, I can search them well with Logs Insights. And with a metric filter I can count errors and make an alarm from that.
+
+serverless:
+  - question: What are the limits of Lambda for time and memory?
+    answer: |
+      Memory goes up to 10 GB, and more memory also gives more CPU. For the time, most people know 15 minutes, but AWS raised it to 30 minutes for normal functions in 2026. I'd check the current number in the docs, because these limits change.
+
+      If a job comes near the limit, I'd rather change the design: split it into smaller pieces with SQS or Step Functions, or run it as a container on Fargate.
+  - question: What have you automated with Lambda?
+    answer: |
+      [Your example: a function you really wrote: what started it, what it did, and what it saved]
+
+      If you don't have one yet, build a small one and say so: a function that stops test servers every evening. EventBridge starts it on a schedule, it's Python with `boto3`, it looks for servers with the tag `environment=test`, and it sends a message through SNS. It's simple, but it shows permissions, schedules and logging.
+  - question: What do you use SNS for, and how is it different from SQS?
+    answer: |
+      SNS sends one message to many at once, for example an alarm by email, to Slack through a function, and to a phone. SQS is a queue: messages wait there until a worker takes them. So SNS is for telling people or systems, and SQS is for work that mustn't get lost. They're often used together: SNS sends to several queues, and each system works at its own speed. I also add a dead-letter queue for messages that keep failing.
+
+databases:
+  - question: How do you set up a production database on RDS?
+    answer: |
+      In private subnets, never public, and with a security group that only lets the application in. I switch on Multi-AZ, encryption, automatic backups and deletion protection. Encryption has to be chosen at the start, because you can't just switch it on later. The password is managed in Secrets Manager. I also make alarms for storage and connections. And I'd test a restore before we go live.
+  - question: What's the difference between Multi-AZ and a read replica?
+    answer: |
+      Multi-AZ is for staying online. There's a copy in another zone that's always the same, and if the main one fails, RDS switches over, usually in one or two minutes. In the classic setup you can't read from that copy.
+
+      A read replica is for speed: it takes over reading, for example for reports. It can be a little behind, so you may see old data. So they solve different problems, and a busy production database often has both.
+  - question: How would you plan disaster recovery on AWS?
+    answer: |
+      I start with two questions for the business: how long may we be down, and how much data may we lose? That decides the price. The cheapest is backups in another region, and building everything again with Terraform, which takes hours. Then there's keeping only the database running there. The most expensive is running everything in two regions.
+
+      For RDS I'd use automated backups, copies of the snapshots in another region and account, and maybe a replica there. And we have to practise it, because a backup that was never restored is only a hope.
+  - question: Which database services does AWS have, and how do you choose?
+    answer: |
+      RDS for normal SQL databases, like PostgreSQL or MySQL. Aurora is AWS's own version of those, faster and more expensive. DynamoDB is for simple lookups at very large scale, without servers. ElastiCache is for data that should be very fast, like sessions. Redshift is for analysing large amounts. If there's no special reason, I start with PostgreSQL on RDS, because most teams know it and it can do a lot.
+
+architecture:
+  - question: Which AWS services have you worked with?
+    answer: |
+      [Your example: group the ones you really used, and say what you did with them]
+
+      For example: "For computing I've used EC2 and Lambda, for the network VPC and load balancers, and for data S3 and RDS. I'm strongest in..., and I've only used... for a small test." Name one you don't know well yet. It makes the rest more believable, and they'll ask about whatever you name.
+  - question: How would you design a platform for microservices that is highly available and scales?
+    answer: |
+      I'd ask first how much traffic, how many services and how big the team is. For a small team I'd take ECS with Fargate, because there are no servers to manage. For many services or a team that knows Kubernetes, I'd take EKS.
+
+      In both cases: three zones, a load balancer in front, the services in private subnets, each scaling on its own. Every service has its own database, and they talk through SQS or EventBridge where they don't need an answer right away. Everything is in Terraform, deployed by a pipeline, with a copy of the backups in a second region.

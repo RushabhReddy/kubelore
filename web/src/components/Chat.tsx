@@ -14,7 +14,7 @@ const starters = [
   { icon: "book", label: "Explain", text: "What's the difference between a Deployment and a StatefulSet?" },
   { icon: "wrench", label: "Fix a problem", text: "My Pod is stuck in CrashLoopBackOff. How do I find out why?" },
   { icon: "file", label: "Write YAML", text: "Write a Deployment for nginx with 3 copies and health checks" },
-  { icon: "user", label: "Practise an interview", text: "Interview me on Linux" },
+  { icon: "user", label: "Practise an interview", text: "Prepare me for a DevOps interview" },
   { icon: "quiz", label: "Quiz me", text: "Quiz me on Kubernetes Services" },
 ] as const;
 

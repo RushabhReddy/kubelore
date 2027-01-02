@@ -1,0 +1,255 @@
+# Interview questions with an answer as a good candidate would say it. [Your example: ...] is for people to fill in themselves.
+# Checked with Kubernetes 1.38 and Helm 4 in January 2027.
+architecture:
+  - question: Explain the architecture of Kubernetes.
+    answer: |
+      There are two parts: the control plane, which decides, and the nodes, which do the work.
+
+      In the control plane, the API server is the front door, and everything goes through it. etcd is the database that holds the state of the cluster. The scheduler picks a node for each new Pod. The controllers keep checking that what exists is what I asked for. On each node, the kubelet starts the containers through a runtime like containerd, and kube-proxy takes care of the network for Services.
+
+      The main idea is that I describe what I want, and Kubernetes keeps working until it's true.
+  - question: What happens when you run `kubectl apply` for a Deployment?
+    answer: |
+      kubectl sends it to the API server. That checks who I am, whether I'm allowed to, and whether the file is valid, and saves it in etcd. The Deployment controller sees it and makes a ReplicaSet, and that makes the Pods. They don't have a node yet, so the scheduler picks one. The kubelet on that node sees the Pod, pulls the image and starts it. When the readiness probe is fine, it gets traffic from the Service.
+  - question: The API server is down. What still works?
+    answer: |
+      The applications keep running, and Services keep sending traffic, because the nodes already have everything they need. But nothing can change: no `kubectl`, no deployments, no scaling. If a node dies now, its Pods aren't started somewhere else. A single container that crashes is still restarted, because the kubelet does that on its own. That's why production has three control plane nodes, or a managed service like EKS that takes care of it.
+  - question: Why do companies use Kubernetes and not just Docker?
+    answer: |
+      Docker runs containers on one server. With many servers you need something that decides where they run, restarts them, replaces a broken server, spreads the traffic and updates without downtime. That's what Kubernetes does. But it's also a lot to learn and to run. For one or two small applications I'd honestly take something simpler, like ECS or Cloud Run.
+  - question: What is a Pod, and why not just run a container?
+    answer: |
+      A Pod is the smallest thing that Kubernetes runs. It's one or more containers that belong together: they have the same IP address, can talk over `localhost`, and can share files. Usually it's just one container. A second one helps the first, for example by sending its logs somewhere. I almost never create a Pod directly, because nobody replaces it when its node dies. A Deployment does that for me.
+  - question: What is an Operator?
+    answer: |
+      It's a program in the cluster that knows how to run a certain application, for example PostgreSQL. I write in a file "I want a database with three copies and a backup every night", and the Operator does it, including the switch when one fails. Technically it's a custom resource and a controller. I'd use one for databases, because a StatefulSet alone doesn't know what a primary or a backup is.
+  - question: What do admission controllers do?
+    answer: |
+      They look at every request after the login and permissions, but before it's saved. They can change it, like adding a default limit, or refuse it, like an image from an unknown registry. Some are built in, for example Pod Security Admission. For my own rules I'd use a ValidatingAdmissionPolicy, which is part of Kubernetes, or Kyverno. If I use a webhook for it, it has to be highly available, because if it's down, it can block all deployments.
+
+workloads:
+  - question: What's the difference between a Deployment and a ReplicaSet?
+    answer: |
+      A ReplicaSet only keeps a number of identical Pods running. A Deployment manages ReplicaSets: for each new version it makes a new one and moves the Pods over step by step. The old one stays with zero Pods, and that's why I can go back. So I always work with the Deployment. The ReplicationController is the old version of the ReplicaSet, and nobody should use it any more.
+  - question: When do you use a StatefulSet instead of a Deployment?
+    answer: |
+      When each copy needs its own identity and its own storage, such as a database or Kafka. The Pods have fixed names, like `db-0` and `db-1`, and each has its own volume, which comes back with it after a restart. They also start in order. In a Deployment all the Pods are the same and can be exchanged, so that's for websites and APIs.
+
+      But a StatefulSet doesn't copy the data between the Pods. The database has to do that itself, or an Operator.
+  - question: Can a Deployment use a volume?
+    answer: |
+      Yes, but all its Pods share the same claim. With a normal cloud disk, which is `ReadWriteOnce`, that only works as long as they're on the same node. And during an update the new Pod may hang, because the old one still holds the disk. So either it's one Pod with the `Recreate` strategy, or a file system that many can use, like EFS. If each Pod needs its own disk, I take a StatefulSet.
+  - question: What is a DaemonSet for?
+    answer: |
+      It runs one Pod on every node, and on new nodes automatically. It's for things that each node needs: collecting logs, monitoring, networking, or security. If I only want it on some nodes, I add a node selector. And for the control plane nodes it needs a toleration, otherwise it isn't started there. If I need two Pods per node for some reason, that's no longer a DaemonSet. Then I'd use a Deployment with topology spread constraints.
+  - question: How do you update an application without downtime, and how do you go back?
+    answer: |
+      A Deployment does a rolling update by default: it starts new Pods and only stops old ones when the new ones are ready. For that I need a good readiness probe, because without one a Pod counts as ready as soon as it starts. I set `maxUnavailable: 0`, and the application has to finish its open requests when it's stopped.
+
+      I watch it with `kubectl rollout status`, and go back with `kubectl rollout undo`. With GitOps I'd revert the commit, otherwise Argo CD just puts the bad version back.
+  - question: When would you use the `Recreate` strategy?
+    answer: |
+      When the old and the new version must not run at the same time. For example if they share one disk, or if the new version changes the database in a way that the old one can't handle. It stops everything first and then starts the new version, so there's a short downtime. For everything else I use rolling updates.
+  - question: What's the difference between blue-green and canary?
+    answer: |
+      With blue-green I run both versions completely, and switch all the traffic at once. In plain Kubernetes that's changing the label in the Service. Going back is just as fast, but I need double the resources for a while. With canary only a small part gets the new version, maybe 5%, and I watch the errors before I go on. If it's bad, only a few people notice.
+
+      Canary is better for big risky systems with a lot of traffic, and needs good monitoring. I'd use Argo Rollouts for both.
+  - question: How do you make a bad deployment go back by itself?
+    answer: |
+      Kubernetes alone doesn't do that. If the new Pods never get ready, the rollout stops and the old ones keep running, but it stays like that. So in the pipeline I run `kubectl rollout status --timeout=5m`, and if that fails, `kubectl rollout undo`. With Helm it's one option, `--rollback-on-failure`, which was called `--atomic` before version 4. Argo Rollouts can even look at the error rate and go back if it gets worse.
+  - question: You deployed to production, and now the service is down. What do you do?
+    answer: |
+      I go back first and look for the reason later: `kubectl rollout undo`, or the revert in Git. Every minute costs something, and the old version worked. Before that I quickly save the logs and events, if it only takes a few seconds.
+
+      Then I check that users can really use it again, and tell the others. After that I look for the cause in peace, with `kubectl describe` and the logs, and add a test so it doesn't happen again. I'd only be careful if the release changed the database, because then going back may not be enough.
+
+      [Your example: a release that went wrong, and how you reacted]
+
+scheduling:
+  - question: How does the scheduler decide where a Pod runs?
+    answer: |
+      In two steps. First it removes all nodes that don't work: not enough free CPU or memory, a taint, wrong labels, or the disk is in another zone. Then it gives the rest points, for example for spreading Pods, and takes the best one.
+
+      It counts with the requests, not with what's really used. So a node can be "full" although it's bored, if everybody asks for too much. If no node is left, the Pod stays `Pending`, and `kubectl describe` shows why.
+  - question: How do you make a Pod run on a certain node?
+    answer: |
+      I give the node a label, and the Pod a `nodeSelector` with that label. If I need more, like "one of these two types", I use node affinity. I wouldn't use `nodeName`, because that goes around the scheduler. And it's better to choose a group of nodes and not a single one, because if that one dies, the Pod has nowhere to go.
+  - question: What are taints and tolerations?
+    answer: |
+      A taint is on the node and says "stay away". A toleration is on the Pod and says "I don't mind". I use it for special nodes, like those with a GPU, so that normal Pods don't use them up. But a toleration only allows it, it doesn't pull the Pod there. So for GPU nodes I need both: the taint, and a node selector on the Pods. Kubernetes uses taints itself too, for example when a node isn't ready.
+  - question: What's the difference between node affinity and Pod affinity?
+    answer: |
+      Node affinity looks at the labels of nodes: "I want to run on a node with an SSD". Pod affinity looks at other Pods: "near the cache", or with anti-affinity: "not on the same node as my other copies". Both can be a must, `required`, or a wish, `preferred`.
+
+      For spreading copies over zones, I use topology spread constraints today. I'm careful with `required`, because if it can't be fulfilled, the Pod just stays pending.
+  - question: What is a PodDisruptionBudget?
+    answer: |
+      It says how many Pods must stay available when someone empties a node on purpose, for example during an upgrade: `minAvailable: 2`. Then `kubectl drain` waits until it's safe. It doesn't help when a node crashes. And there's a trap: if I only have one copy and say that one must be available, the node can never be emptied, and the upgrade hangs.
+
+troubleshooting:
+  - question: A Pod is in `CrashLoopBackOff`. What do you do?
+    answer: |
+      It means that the container starts, stops, and Kubernetes waits longer each time before it tries again. I start with `kubectl logs <pod> --previous`, because that shows the container that crashed. Then `kubectl describe pod` for the exit code and the events.
+
+      Usually it's a missing setting or Secret, a database that can't be reached, or a wrong command. With 137 I look for `OOMKilled`, or a liveness probe that kills it too early. If it began after a release, I go back first.
+
+      [Your example: a Pod that kept crashing, and why]
+  - question: A Pod is `OOMKilled`. What does that mean, and how do you fix it?
+    answer: |
+      It used more memory than its limit, and Linux killed it. I see it with `kubectl describe pod`, with exit code 137. First I look at the usage over time. If it grows slowly and never goes down, it's probably a memory leak, and more memory only buys time. If it's just at the start or with heavy load, the limit is too low, and I raise it. With Java I also check if it knows about the limit. I don't simply remove the limit, because then it can hurt the whole node.
+  - question: A Pod is in `ImagePullBackOff`. What do you check?
+    answer: |
+      The node can't download the image. `kubectl describe pod` shows the exact message in the events. "Not found" means that the name or the tag is wrong, or the pipeline never uploaded it. "Unauthorized" or "denied" means that the login for the registry is missing or has expired. A timeout is the network. Docker Hub also has a limit for downloads.
+
+      The difference from `CrashLoopBackOff` is that here the application has never even started, so there are no logs.
+  - question: A Pod stays `Pending`. Why?
+    answer: |
+      It doesn't have a node yet. The events in `kubectl describe pod` tell me the reason. Most often there isn't enough free CPU or memory for what it requests. Otherwise it's a taint, a node selector that fits no node, or a volume that isn't ready or is in another zone. I don't just add nodes. First I check if the requests are realistic, because people often ask for much more than they need.
+  - question: A node is `NotReady`. How do you find out why?
+    answer: |
+      It means that the control plane doesn't hear from the kubelet, or the kubelet reports a problem. `kubectl describe node` shows the conditions, like memory or disk pressure. Then I go to the node: `systemctl status kubelet`, `journalctl -u kubelet`, and the same for containerd. Common reasons are a full disk, no memory, the network plugin, or expired certificates.
+
+      After about five minutes, its Pods are started on other nodes. In the cloud I'd often just replace the node and look at the old one later.
+  - question: Users can't reach an application in the cluster. How do you find the problem?
+    answer: |
+      I go through it step by step. Are the Pods running and ready? Then `kubectl get endpointslices` for that Service: if it's empty, the labels don't match or the Pods aren't ready. That's a very common one. Then I test the Service from inside the cluster with `curl`. If that works, the problem is further out: the Ingress, its rules and certificate, the load balancer or DNS. And between Pods it can also be a network policy.
+  - question: How do you look inside a running Pod?
+    answer: |
+      `kubectl logs -f <pod>` for the live logs, with `-c` if it has several containers. `kubectl exec -it <pod> -- sh` gives me a shell. Many good images don't have a shell, and then I use `kubectl debug -it <pod> --image=busybox --target=<container>`, which adds a helper container. I only look and don't change anything in there, because it's gone with the next restart.
+  - question: A volume isn't attached, and the Pod hangs in `ContainerCreating`. What do you do?
+    answer: |
+      I look at the events of the Pod, and then at the claim with `kubectl describe pvc`. If the claim is `Pending`, there's no fitting StorageClass, or the storage driver doesn't work. If it says "Multi-Attach error", the disk is still attached to another node, often because that node crashed. And a cloud disk is only in one zone, so the Pod can't move to another zone. On EKS I'd also check the role of the EBS driver.
+  - question: The autoscaler doesn't add Pods, although the CPU is high. Why?
+    answer: |
+      `kubectl describe hpa` usually says it. If it shows `<unknown>`, it gets no numbers: the metrics-server is missing, or the Pods have no CPU request. It needs the request, because it calculates the percentage from it. Otherwise it may already be at the maximum. Or only one container is busy and the average is still low. And if the HPA wants more, but the new Pods are `Pending`, then the nodes are full, and that's a job for the node autoscaler.
+
+scaling:
+  - question: What's the difference between HPA, VPA and the Cluster Autoscaler?
+    answer: |
+      The HPA changes how many Pods there are. The VPA changes how much CPU and memory each one gets. The Cluster Autoscaler adds and removes nodes when Pods don't fit any more. So HPA and node scaling work well together: more traffic, more Pods, and then more nodes. HPA and VPA shouldn't both react to CPU, because they work against each other. I often use the VPA only for its recommendations. On EKS many teams use Karpenter for the nodes, because it's faster.
+  - question: How do you set up autoscaling for an important service?
+    answer: |
+      First realistic requests, because everything depends on them. Then an HPA with at least three Pods, a maximum that the database can handle, and a target of maybe 60% CPU, so there's time to react. I spread the Pods over zones, add a PodDisruptionBudget, and let the nodes scale too. New nodes need a minute or two, so I keep a bit of spare room. And I test it with a load test before the real traffic does.
+  - question: How do you scale on traffic and not on CPU?
+    answer: |
+      CPU often isn't the right signal, for example if the application mostly waits. The HPA can use other metrics, like requests per second, if something like the Prometheus adapter provides them. For queues I'd use KEDA: it scales by the number of waiting messages, and it can go down to zero. I choose the metric that grows when users have to wait.
+
+networking:
+  - question: What types of Services are there?
+    answer: |
+      `ClusterIP` is the default and only works inside the cluster. `NodePort` opens the same port on every node, which I only use for tests. `LoadBalancer` gets a real load balancer from the cloud. `ExternalName` is just a DNS name for something outside. And a headless Service, with `clusterIP: None`, gives the addresses of the Pods directly, which a StatefulSet needs. A Service exists because Pods come and go, and their addresses change all the time.
+  - question: How do you make an application reachable from the internet?
+    answer: |
+      For a website or an API: a normal `ClusterIP` Service, and in front of it an Ingress or the newer Gateway API, which handles the domain, the path and HTTPS. So many applications share one load balancer. For something that isn't HTTP, I use a Service of the type `LoadBalancer`. I don't use NodePort in production, because it opens strange ports on all nodes, and I'd still need something in front.
+  - question: What's the difference between an Ingress, an Ingress controller and a load balancer?
+    answer: |
+      The Ingress is just a set of rules: this domain goes to that Service. On its own it does nothing. The controller is the program that reads the rules and really forwards the traffic, like Traefik or the one from AWS. And the load balancer is in front of the cluster and brings the traffic in.
+
+      It's good to know that Ingress NGINX, which was the most used one, was retired in March 2026 and gets no more security fixes. For new projects I'd look at the Gateway API.
+  - question: How does a Pod get its IP address?
+    answer: |
+      From the network plugin, the CNI. When a Pod is created, the plugin gives it an address from the range of that node and connects it to the network. Every Pod can reach every other Pod directly, without NAT. Examples are Calico and Cilium. On EKS, the AWS plugin gives Pods real addresses from the VPC. That's practical, but you can run out of them, and the size of the server limits how many Pods fit on it.
+  - question: How do you control which Pods may talk to each other?
+    answer: |
+      With network policies. Without them, everybody can talk to everybody. I start with a policy that blocks everything in a namespace, and then allow what's needed, such as "only the API may reach the database on port 5432". I must not forget DNS, because otherwise nothing finds anything.
+
+      And the network plugin has to support it. If it doesn't, the policies are accepted but do nothing, so I always test that the blocked way is really blocked.
+
+storage:
+  - question: What's the difference between a PersistentVolume and a PersistentVolumeClaim?
+    answer: |
+      The PersistentVolume is the real storage, like an EBS disk. The claim is the request of an application: "I need 20 GB". Kubernetes connects the two. Today I hardly ever create the volume myself. The claim names a StorageClass, and that creates the disk automatically. I look at the `reclaimPolicy`, because the default is often `Delete`: if someone deletes the claim, the disk is gone too. For important data I set `Retain`.
+  - question: Which access modes do volumes have?
+    answer: |
+      `ReadWriteOnce` means that one node can use it, and that's what normal cloud disks can do. It's one node, not one Pod, which surprises many people. `ReadWriteOncePod` is really only one Pod. `ReadOnlyMany` and `ReadWriteMany` are for many nodes, and for that you need something like NFS or EFS. The mode isn't a wish: the storage has to support it.
+  - question: Why can a Pod with a volume fail to start in another availability zone?
+    answer: |
+      Because a cloud disk exists in only one zone. If the Pod has to move to another zone, its disk can't come along, and it stays `Pending` with a "volume node affinity conflict". So I need enough nodes in each zone. In the StorageClass I use `WaitForFirstConsumer`, so the disk is made where the Pod runs. If it really has to survive the loss of a zone, the application has to copy its data, or I use EFS.
+
+security:
+  - question: What's the difference between a ConfigMap and a Secret?
+    answer: |
+      Both bring settings into a Pod, as variables or files. ConfigMaps are for normal settings and Secrets for passwords. But a Secret is only base64, and everybody can decode that. It isn't encrypted by itself. So I limit who can read them, switch on encryption for etcd, and never put them in Git as they are. In practice I keep the real values in AWS Secrets Manager, and the External Secrets Operator brings them into the cluster.
+  - question: How does RBAC work in Kubernetes?
+    answer: |
+      A Role says what's allowed: which action on which resource, like `get` and `list` on Pods. A RoleBinding gives that to a person, a group or a service account. A Role is for one namespace, and a ClusterRole is for the whole cluster. There's no "deny", so everything that isn't allowed is forbidden. I test it with `kubectl auth can-i list pods --as=asha`. And I don't give anybody `cluster-admin` just because it's quicker.
+  - question: How do you let someone read Pod logs, and nothing else?
+    answer: |
+      Logs are a resource of their own, `pods/log`. So I make a Role with `get` and `list` on `pods`, because they have to find the Pod, and `get` on `pods/log`. Then a RoleBinding to the group of that team, only in their namespace. I check it with `kubectl auth can-i get pods --subresource=log`. And I'd remind everybody that logs sometimes contain private data, so even reading isn't always harmless.
+  - question: What is a service account?
+    answer: |
+      It's the identity of a Pod, like a user for programs. If an application has to talk to the Kubernetes API, it uses the token of its service account, and I give that account only what it needs. Each namespace has a default one. I make one per application, and if it doesn't need the API at all, I set `automountServiceAccountToken: false`. Today the tokens expire and are renewed automatically.
+  - question: How does a Pod on EKS get secure access to S3?
+    answer: |
+      With an IAM role for its service account, so there are no keys in the cluster. For new projects AWS recommends EKS Pod Identity: I install the agent and connect the role with the service account. The older way is IRSA, with an OIDC provider, and you'll still find it in many clusters. In both cases the Pod gets temporary keys, and only for that one bucket. I wouldn't give the role to the node, because then every Pod on it could use it.
+
+helm:
+  - question: What is Helm, and why use it?
+    answer: |
+      It's the package manager for Kubernetes. A chart is a package of templates, and the values fill them in. So I have one chart, and only different values for test and production, and don't copy the same YAML files everywhere. I can also install ready-made things like Prometheus with one command. And it remembers each version it installed, so I can go back. For small differences, Kustomize is simpler.
+  - question: What's in a Helm chart?
+    answer: |
+      `Chart.yaml` has the name and version. `values.yaml` has the default values. The `templates` folder holds the Kubernetes files with placeholders, and usually a `_helpers.tpl` for parts that are used several times. If it needs other charts, they're in `charts`. Before I install it, I look at the result with `helm template`, and check it with `helm lint`, because a small mistake in the indentation can break everything.
+  - question: How do you deploy with Helm?
+    answer: |
+      `helm upgrade --install shop ./chart -n shop -f values-prod.yaml --rollback-on-failure --timeout 5m`. `upgrade --install` works for the first time and for updates, so the pipeline always uses the same command. The option at the end waits until everything is healthy and goes back if it isn't. Before version 4 it was called `--atomic`. `helm history shop` shows all versions, and `helm rollback shop 3` goes back to number 3.
+  - question: How do you upgrade a database that runs in the cluster with Helm?
+    answer: |
+      Very carefully. First a backup, and I test that I can restore it. Then I read the release notes, because a big version of a database often needs its own migration. I try it on a copy. With the `helm diff` plugin I see what changes, because some fields of a StatefulSet can't be changed at all. During the upgrade one Pod is replaced at a time, and a PodDisruptionBudget helps. And `helm rollback` doesn't bring back the data, so the backup is the real way back.
+
+operations:
+  - question: What's the difference between EKS and running Kubernetes yourself?
+    answer: |
+      With EKS, AWS runs the control plane: the API server, etcd, and their backups and updates. I still take care of the nodes, the add-ons, security and my applications, and I have to start the upgrades. If I run it myself, I have full control, but also all the work, including certificates and etcd at three in the morning. For most companies the fee is much cheaper than that work. I learned it with kubeadm anyway, because it helps to know what's underneath.
+  - question: How do you get access to an EKS cluster?
+    answer: |
+      I log in to AWS, and then `aws eks update-kubeconfig --name prod --region eu-west-1` sets up kubectl. It gets a short-lived token from AWS each time. AWS only says who I am. What I may do in the cluster is decided by an access entry, which connects my IAM role with permissions. In older clusters it's the `aws-auth` ConfigMap, which is deprecated. If I get "Unauthorized", I check first with `aws sts get-caller-identity` if I'm using the right role.
+  - question: How do you upgrade a Kubernetes cluster?
+    answer: |
+      One minor version at a time. First I read the release notes and look for APIs that are removed, for example with `pluto`, and check that the add-ons support the new version. Then a backup, and first the test cluster.
+
+      The control plane comes first, then the nodes, one after the other: `kubectl drain`, upgrade or replace it, `kubectl uncordon`. With EKS I prefer new nodes to changing old ones. The applications need at least two copies and a PodDisruptionBudget, then nobody notices. The control plane can't simply go back, so the test matters.
+
+      [Your example: an upgrade you did, or say honestly that you've only practised it]
+  - question: How do you back up a Kubernetes cluster?
+    answer: |
+      It depends on what I want back. The application files should be in Git, so with Argo CD I can build them again in a new cluster. For the data in volumes I use Velero, which saves the resources and makes snapshots. For databases I prefer their own backup. If I run the control plane myself, I also take snapshots of etcd with `etcdctl snapshot save`. On EKS, AWS does that. And I test the restore in an empty cluster, because only that shows what was forgotten.
+  - question: How does a pipeline get access to a Kubernetes cluster?
+    answer: |
+      The best is that it has none. With GitOps, the pipeline only builds the image and changes the version in Git, and Argo CD in the cluster picks it up. Then no keys of the cluster are in Jenkins or GitHub.
+
+      If it has to deploy directly, it gets its own service account or IAM role, that may only change its own namespace, with tokens that expire soon. On EKS, Jenkins would use an IAM role and an access entry. I'd never copy the admin kubeconfig into it.
+  - question: Write a Deployment, and explain what matters in it.
+    answer: |
+      ```yaml
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: shop-api
+      spec:
+        replicas: 3
+        selector:
+          matchLabels:
+            app: shop-api
+        template:
+          metadata:
+            labels:
+              app: shop-api
+          spec:
+            containers:
+              - name: api
+                image: registry.example.com/shop-api:1.4.2
+                ports:
+                  - containerPort: 8000
+                resources:
+                  requests: {cpu: 100m, memory: 256Mi}
+                  limits: {memory: 256Mi}
+                readinessProbe:
+                  httpGet: {path: /ready, port: 8000}
+                securityContext:
+                  runAsNonRoot: true
+                  allowPrivilegeEscalation: false
+      ```
+
+      The labels in the selector and in the template have to match. Three copies survive a broken node. I use a fixed version, never `latest`. The requests are for the scheduler, and the limit protects the node. The readiness probe keeps traffic away until the application is ready.

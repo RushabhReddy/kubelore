@@ -1,0 +1,183 @@
+# Interview questions with an answer as a good candidate would say it. [Your example: ...] is for people to fill in themselves.
+basics:
+  - question: What is Docker, and why do teams use it?
+    answer: |
+      Docker packs an application together with everything it needs, like the right Python version and libraries. That package runs the same on my laptop, in the pipeline and in production. So "it works on my machine" stops being a problem. It's also lighter than a virtual machine, because containers share the kernel of the host, so they start in a second.
+  - question: What's the difference between a container and a virtual machine?
+    answer: |
+      A virtual machine has its own complete operating system, with its own kernel. A container is just a process on the host that's closed off: it has its own files, network and limits, but shares the kernel. So containers are smaller and start faster, and virtual machines separate things more strongly. In the cloud you usually have both: containers that run on virtual machines.
+  - question: What's the difference between an image and a container?
+    answer: |
+      The image is the package, and it doesn't change. The container is that image while it's running. From one image I can start ten containers. Everything a container writes inside itself is gone when you remove it. That's why data belongs in a volume or a database, and why I never fix something inside a running container. I change the image.
+  - question: How do image layers work, and why should you care?
+    answer: |
+      Each instruction that changes files, like `RUN` or `COPY`, makes a layer. Layers are read-only and can be shared between images. When a container starts, it gets one thin layer on top that it can write to.
+
+      I care because of the cache. If one layer changes, everything after it is built again. So I copy the package list first, install, and copy my code last. Then a change in the code takes seconds to build and not minutes. And if you delete a file in a later layer, it's still in the image, which matters for secrets.
+  - question: How do you build an image and run it?
+    answer: |
+      `docker build -t shop-api:1.4.2 .` builds it from the Dockerfile in this folder. Then `docker run -d --name shop-api -p 8080:8000 shop-api:1.4.2` runs it in the background. In `-p`, the first number is my computer, and the second is the container. Then I check with `docker ps` and `docker logs shop-api`. I use a real version and not `latest`, so I always know what's running.
+
+dockerfile:
+  - question: What's the difference between `CMD` and `ENTRYPOINT`?
+    answer: |
+      `ENTRYPOINT` is the program that always runs. `CMD` is the default that you can easily replace, by writing something after the image name. If I use both, `CMD` gives the default arguments for the `ENTRYPOINT`. For most applications I just use `CMD`.
+
+      What matters more is the form with the brackets, `CMD ["node", "server.js"]`. Otherwise a shell starts it, and the stop signal may not reach the application. Then Docker waits ten seconds and kills it.
+  - question: When do you use `COPY`, and when `ADD`?
+    answer: |
+      I use `COPY` nearly always, because it only does one thing: it copies files. `ADD` can do more: it unpacks local tar files, and it can download from a URL or from Git. That's sometimes a surprise, if you only wanted to copy an archive. So I'd use `ADD` only when I want exactly that.
+  - question: What does `WORKDIR` do?
+    answer: |
+      It sets the folder for everything that comes after it, and for the running container. If it doesn't exist, it's created. It's better than `RUN cd /app`, because every `RUN` starts fresh, so the `cd` is forgotten in the next line. That's a mistake that nearly everybody makes once.
+  - question: Explain multi-stage builds. What are they good for?
+    answer: |
+      You use several `FROM` lines in one Dockerfile. The first stage has all the tools to build the application. The last one starts from a small image and only copies the result. So compilers, package managers and the source code don't end up in production.
+
+      That makes the image smaller, so it starts and downloads faster. And it's safer, because what isn't in there can't be attacked. For a Go program you can go from about a gigabyte to 20 megabytes.
+  - question: An image is far too big. How do you make it smaller?
+    answer: |
+      First I look at where it comes from with `docker history`. Then I use a smaller base, like `slim`, and a multi-stage build. I add a `.dockerignore`, so that `.git` and `node_modules` aren't copied. And I clean up in the same `RUN` where I install, because in a later line it doesn't help any more.
+
+      I'm careful with Alpine for Python, because some packages have to be compiled there or behave differently. `slim` is often the better choice.
+
+      [Your example: an image you made smaller, from what size to what size]
+  - question: What makes a Dockerfile ready for production?
+    answer: |
+      A small base image with a fixed version, a multi-stage build, and exact package versions from the lock file. It doesn't run as root, so I add a `USER`. There are no secrets in it, because anyone with the image can read them. It starts the application directly, so it stops cleanly. And the pipeline scans it for known flaws and builds it again regularly, because even a good image gets old.
+  - question: Write a production Dockerfile for a Node.js application, and explain it.
+    answer: |
+      I'd do it in two stages:
+
+      ```dockerfile
+      FROM node:22-alpine AS build
+      WORKDIR /app
+      COPY package.json package-lock.json ./
+      RUN npm ci
+      COPY . .
+      RUN npm run build && npm prune --omit=dev
+
+      FROM node:22-alpine
+      WORKDIR /app
+      ENV NODE_ENV=production
+      COPY --from=build /app/package.json ./
+      COPY --from=build /app/node_modules ./node_modules
+      COPY --from=build /app/dist ./dist
+      USER node
+      EXPOSE 3000
+      CMD ["node", "dist/server.js"]
+      ```
+
+      I copy the package files first, so that installing is cached. `npm ci` takes the exact versions from the lock file. The second stage only gets what it needs to run, and `USER node` means it isn't root.
+
+troubleshooting:
+  - question: A container keeps restarting. How do you find out why?
+    answer: |
+      `docker ps -a` shows the exit code, and `docker logs` the last thing it said. That's usually enough. Code 1 is an error in the application, often a missing setting. 127 means that the command wasn't found. 137 means it was killed, often because it used too much memory, and `docker inspect` then says `OOMKilled: true`.
+
+      If there's no log, I start it with a shell, `docker run -it --entrypoint sh image`, and run the command by hand.
+
+      [Your example: a container that kept crashing, and the reason]
+  - question: A container stops right after it starts, with exit code 0. Why?
+    answer: |
+      Then nothing crashed: it was simply finished. A container lives as long as its main process. If that only runs a script, or starts a service in the background, the container ends. So the main program has to stay in the foreground. For nginx, for example, that's `nginx -g "daemon off;"`, and the official image does it already.
+  - question: An application works on your laptop but not in the container. What do you check?
+    answer: |
+      First the logs. Then the usual suspects. Does it listen on `0.0.0.0`? With `127.0.0.1` only the container itself can reach it. Does it look for the database on `localhost`? In the container, that means the container itself, so it needs the service name. Is a setting missing that I have on my laptop? And then files: a different user without permission, something in `.dockerignore`, or capital letters in names, because Linux sees a difference and a Mac usually doesn't.
+  - question: A container can't reach the internet. How do you debug it?
+    answer: |
+      I split it in two: is it the network or DNS? From the container I try an IP, like `1.1.1.1`, and then a name. If the IP works and the name doesn't, it's DNS, and I look at `/etc/resolv.conf` in the container. Company VPNs often cause that.
+
+      If nothing works, I test the host first. Then I check if the network was made `internal`, and whether a firewall on the host broke Docker's rules. Slim images have no tools, so I use a helper container: `docker run --rm -it --network container:app nicolaka/netshoot`.
+  - question: A Docker build fails in the pipeline with "no space left on device", but works on your laptop. Why?
+    answer: |
+      The build server is full, and mostly of Docker's own things: old images and build cache from hundreds of builds. `docker system df` shows it. I clean it with `docker builder prune` and `docker image prune`, and add a job that does that regularly. If it's a fresh server from GitHub every time, then it's just a small disk, and the image or the build context is too big. I'd also check `df -i`, because many small files can use up the inodes.
+  - question: A container uses a lot of CPU. What do you do?
+    answer: |
+      `docker stats` shows which one, and `docker top` shows the process in it. Then I look at the logs and what changed, a new release or more traffic. If it disturbs the others, I can limit it right away, without a restart: `docker update --cpus 1 app`. That doesn't solve it, but it gives me time. In the long run every container should have a CPU and a memory limit from the start.
+  - question: The disk of a Docker host is full. How do you clean it up safely?
+    answer: |
+      `docker system df` first, to see if it's images, build cache, volumes or containers. `docker image prune -a` removes images that no container uses, and `docker builder prune` the cache. I'm very careful with volumes, because that's real data: `docker system prune --volumes` can delete a lot with one command.
+
+      If that isn't it, it's often the logs of a container. They grow without a limit by default, so I set `max-size` and `max-file` for them.
+
+data:
+  - question: How do you keep data when a container is replaced?
+    answer: |
+      With a volume: `docker run -v pgdata:/var/lib/postgresql/data postgres:16`. Docker keeps it outside the container, so I can delete the container, start a new version, and the data is still there. But a volume isn't a backup. If the disk dies, it's gone too. In production I'd rather use a managed database and keep the containers free of data.
+  - question: What's the difference between a volume and a bind mount?
+    answer: |
+      A volume is managed by Docker, and I only give it a name. A bind mount is a folder of the host that I put into the container. For databases I use volumes. Bind mounts are good for development, because I change the code and see it at once. They're also good for a single config file, and then I add `:ro`, so that the container can't change it. With bind mounts you often get permission problems, because the user IDs don't match.
+
+secrets:
+  - question: How do you give settings to a container?
+    answer: |
+      With environment variables: `-e LOG_LEVEL=info` for one, or `--env-file app.env` for many. In Compose it's `environment` or `env_file`. So the same image runs in test and in production, only with other settings. I never build settings into the image. For passwords I'd be more careful, because anyone who can run `docker inspect` can read environment variables.
+  - question: How do you handle passwords and keys with Docker?
+    answer: |
+      They never go into the Dockerfile, the image or Git. Even if I delete them in a later layer, they can still be found. If I need one during the build, like a token for private packages, I use `RUN --mount=type=secret`, which isn't saved in the image.
+
+      When it's running, the best way is a secrets manager, like AWS Secrets Manager, or a file that's mounted, such as Docker secrets in `/run/secrets`. And if one did end up in an image, I change it at once. Deleting isn't enough.
+
+compose:
+  - question: What is Docker Compose, and when do you use it?
+    answer: |
+      It starts several containers together from one file, for example the website, the API and the database. Instead of five long commands, it's just `docker compose up`. I use it for development and for tests in the pipeline, so a new colleague can start everything in a few minutes. It works for a small project on one server too. For several servers and updates without downtime, I'd use Kubernetes or ECS.
+  - question: How do you make one service wait for the database in Compose?
+    answer: |
+      `depends_on` alone isn't enough, because it only waits until the container has started, not until the database is ready. So I give the database a `healthcheck`, for example with `pg_isready`, and then I write `condition: service_healthy`. The application should still try again by itself when the connection fails, because in production a database can also be gone for a moment.
+  - question: Write a Docker Compose file for an API with a database, and explain it.
+    answer: |
+      ```yaml
+      services:
+        api:
+          build: .
+          ports: ["8080:8000"]
+          environment:
+            DATABASE_URL: postgresql://app:${DB_PASSWORD}@db:5432/app
+          depends_on:
+            db:
+              condition: service_healthy
+        db:
+          image: postgres:16
+          environment:
+            POSTGRES_USER: app
+            POSTGRES_PASSWORD: ${DB_PASSWORD}
+          volumes: ["dbdata:/var/lib/postgresql/data"]
+          healthcheck:
+            test: ["CMD-SHELL", "pg_isready -U app"]
+            interval: 5s
+      volumes:
+        dbdata:
+      ```
+
+      The API finds the database by the name `db`, because Compose puts both in one network. Only the API has an open port. The password comes from a `.env` file that isn't in Git. The volume keeps the data, and the health check makes the API wait.
+
+networking:
+  - question: How do containers talk to each other?
+    answer: |
+      I put them in the same network, and then they find each other by name. So the API connects to `db:5432`, not to an IP, because that can change. I make a network with `docker network create app`, and Compose does it by itself. It has to be my own network: on the default one, names don't work. And the database doesn't need `-p` for this. That's only to open a port to the outside.
+  - question: Which types of Docker networks are there?
+    answer: |
+      `bridge` is the default: a private network on one host. `host` means that the container uses the network of the server directly. That's fast, but without separation. `none` is no network at all. And `overlay` connects containers on several servers, with Swarm. In daily work it's nearly always my own bridge network, and I use several of them, so that for example the website can't reach the database directly.
+
+registry:
+  - question: How do you manage images for many services?
+    answer: |
+      Every service has its own repository in a registry, ECR for example. The pipeline builds the image, scans it and gives it the Git commit as its tag, so I can always see which code is running. I switch on immutable tags, so nobody can replace a version. And the same image goes through test and production. I don't build it again, because then it wouldn't be the one we tested.
+  - question: How do you clean up old images in ECR?
+    answer: |
+      With a lifecycle policy, for example: keep the last 20 images with a version, and delete those without a tag after a week. I test the rule with the preview first. You have to be careful that it doesn't delete an image that's still running in production, because then a new server can't download it. So I keep enough versions for going back too.
+
+security:
+  - question: How do you scan Docker images for security problems?
+    answer: |
+      In two places. In the pipeline I use Trivy, and the build fails if there's a serious flaw that already has a fix. I ignore those without a fix for the moment, otherwise nobody can release anything. And in the registry I switch on scanning as well, for ECR with Amazon Inspector, because new flaws are found in images that were clean last month.
+
+      Most findings disappear with a newer or smaller base image, so that's what I try first.
+  - question: How do you make sure that only scanned images are deployed?
+    answer: |
+      The deployment has to depend on the scan in the pipeline, and only the pipeline may push to the registry, not people. That already covers a lot. To be strict, the pipeline signs the image with Cosign after the scan, and the cluster checks that signature with a tool like Kyverno. Then an image that somebody pushed by hand simply doesn't start.
+  - question: How do you make a running container more secure?
+    answer: |
+      It doesn't run as root. I take away rights it doesn't need, with `--cap-drop ALL` and `--security-opt no-new-privileges`, and if possible I make its files read-only with `--read-only`. It gets limits for memory and CPU. I never use `--privileged`, and I don't give a container the Docker socket, because with that it can control the whole server.

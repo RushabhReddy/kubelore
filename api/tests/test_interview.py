@@ -22,9 +22,11 @@ def test_every_question_is_complete_and_there_once():
 
 def test_a_subject_or_one_of_its_topics_can_be_chosen():
     assert interview.questions("linux disks") == interview.SUBJECTS["linux"]["disks"]
-    assert len(interview.questions("Linux")) == len(ALL)
+    assert len(interview.questions("Linux")) == sum(map(len, interview.SUBJECTS["linux"].values()))
+    assert interview.questions("aws networking") == interview.SUBJECTS["aws"]["networking"]
+    assert interview.questions("devops") == ALL
     assert interview.questions("disk") == interview.SUBJECTS["linux"]["disks"]
-    assert interview.questions("aws") == []
+    assert interview.questions("jenkins") == []
 
 
 def test_the_closest_question_is_found_without_a_subject():
@@ -73,8 +75,8 @@ def test_after_the_follow_up_comes_a_new_question(run):
 
 @pytest.mark.parametrize("kind", ["interview", "interview_reply"])
 def test_a_subject_without_questions_is_said_honestly(run, kind):
-    last, _ = run([Plan(kind=kind, search="aws")])
-    assert "only practise interviews about **Linux**" in last["answer"]
+    last, _ = run([Plan(kind=kind, search="jenkins")])
+    assert "only practise interviews about **AWS, Docker, Kubernetes, Linux, Terraform**" in last["answer"]
 
 
 def test_how_to_say_it_uses_the_checked_answers(run):

@@ -1,0 +1,167 @@
+# Interview questions with an answer as a good candidate would say it. [Your example: ...] is for people to fill in themselves.
+# Checked with Terraform 1.17 in January 2027.
+basics:
+  - question: What is Terraform, and why use it instead of clicking in the console?
+    answer: |
+      With Terraform I describe the infrastructure in files, and it creates exactly that. The files are in Git, so every change has a review and a history. I can build the same environment again for testing, or after a disaster. With clicking, nobody knows after a year why a setting is the way it is. The most useful part for me is the plan: I see what will change before it happens.
+  - question: What is a provider in Terraform?
+    answer: |
+      It's the plugin that talks to a service, like AWS, GitHub or Cloudflare. Terraform itself doesn't know what an EC2 server is, the AWS provider does. I always set a version for it, and commit the file `.terraform.lock.hcl`, so that everybody on the team and the pipeline use exactly the same one. Otherwise a new version can change a plan overnight.
+  - question: What do `init`, `validate`, `plan` and `apply` do?
+    answer: |
+      `init` prepares the folder: it downloads the providers and modules and connects to the place where the state is. `validate` checks if the code makes sense, without asking AWS. `plan` compares the code with what exists and shows the changes. `apply` makes them. In a pipeline I save the plan with `plan -out=tfplan` and run `apply tfplan`, so that exactly what was reviewed is done. And `fmt` only makes the code look tidy.
+  - question: What happens when you run `terraform apply`?
+    answer: |
+      It locks the state, so nobody else can change it. Then it looks at what really exists, compares it with the code, and builds a graph of what depends on what. It shows the plan and waits for a yes. After that it creates things in the right order, up to ten at the same time, and writes each result into the state. At the end it removes the lock.
+  - question: What are modules, and when do you write one?
+    answer: |
+      A module is a folder with Terraform code that I can use several times with different values, like a function. For example a module "service" that creates a container, its role, logs and alarms. I write one when we need the same thing a second or third time, not before. A module around just one resource only makes it harder to read. And for common things like a VPC I'd look at the public ones first.
+
+state:
+  - question: What is the Terraform state, and why does it need one?
+    answer: |
+      It's a file in which Terraform remembers what it created, and which resource in the code belongs to which real thing in AWS. Without it, it would try to create everything again. `init` doesn't create it, the first `apply` does. I never edit it by hand, and it never goes into Git, because passwords can be in it as plain text. If I have to change something, I use `terraform state` or a `moved` block.
+  - question: Where do you keep the state in a team?
+    answer: |
+      In a remote backend, on AWS usually an S3 bucket. Then everybody uses the same state, and it isn't on one laptop. The bucket has versioning, so I can go back, encryption, no public access, and only the pipeline and a few people may read it. And locking is on. I use a separate state for each environment, so that a mistake in test can't break production.
+  - question: Why was DynamoDB used for locking, and do you still need it?
+    answer: |
+      When two people run `apply` at once, they can damage the state. S3 alone couldn't prevent that before, so a DynamoDB table held the lock.
+
+      Today you don't need it any more. Since Terraform 1.10 there's `use_lockfile = true`, which puts a small lock file next to the state in S3. The DynamoDB way is deprecated, but many companies still have it, so I know both. To change over, you switch on both for a while, until everybody has the new setting, and then remove the table.
+  - question: Two people run `terraform apply` at the same time. What happens?
+    answer: |
+      With locking, the second one gets an error that says who has the lock and since when, and nothing happens. Without it, both write to the state and it can be damaged. `plan` takes the lock too, by the way. I can add `-lock-timeout=5m`, so it waits for a moment. But the real solution is that only the pipeline applies, one after the other, and not people from their laptops.
+  - question: The state is locked, but nobody is running Terraform. What do you do?
+    answer: |
+      Probably a run was cancelled or crashed. The message shows who locked it and when, so I ask that person and look at the pipeline first. Only if I'm sure that nothing is running, I use `terraform force-unlock <lock-id>`. If I do it while someone else's `apply` is still going, we both write to the state, and that's much worse than waiting. Afterwards I run a `plan` to see if everything is complete.
+  - question: The state file was deleted or damaged. How do you recover?
+    answer: |
+      First, everybody stops: no `apply`. The servers are still running, only Terraform has forgotten them. If the bucket has versioning, I bring back the last good version and run a `plan`. If it shows only small differences, we're fine.
+
+      Without a backup, I have to import everything again, with `import` blocks. That's slow work, so I'd start with the critical parts. Afterwards I'd make sure that versioning is on and that almost nobody may delete in that bucket.
+  - question: How do you protect secrets with Terraform?
+    answer: |
+      They don't belong in the code or in the `tfvars` in Git. I let AWS create the password, for example RDS with `manage_master_user_password`, and then Terraform never sees it. Or I read it from Secrets Manager. But be careful: what Terraform reads normally ends up in the state, even if it's marked `sensitive`. That only hides it on the screen. Newer versions have ephemeral values and write-only arguments, which aren't saved. And the state itself has to be encrypted, with access for only a few.
+  - question: The remote backend isn't reachable during an `apply`. What do you do?
+    answer: |
+      I stop and don't start it again blindly. If Terraform couldn't save the state, it writes a file called `errored.tfstate` in that folder, and that file is important. When the backend is back, I check that nobody changed anything, and upload it with `terraform state push errored.tfstate`. Then a `plan` shows if it's all right. Everybody else waits in the meantime. In a pipeline that file has to be saved, because otherwise it disappears with the runner.
+
+changes:
+  - question: The plan wants to destroy a resource that you didn't expect. What do you do?
+    answer: |
+      I don't apply it. I look for `forces replacement` in the plan, because that shows which setting is the reason. Some things can't be changed on a running resource, so Terraform deletes and creates it again. Other reasons are that someone renamed it in the code, and then a `moved` block solves it, or that the provider has a new version.
+
+      If it's a database, it gets `prevent_destroy` and deletion protection in AWS anyway, so that one wrong "yes" isn't a disaster.
+  - question: An `apply` fails halfway. What's the situation now?
+    answer: |
+      Terraform doesn't go back. What was created stays, and is saved in the state. So I read the error, fix it, and run `apply` again, and it continues with the rest. Something that was only half created is marked as tainted and is replaced next time. Typical reasons are missing permissions, a name that's already taken, or a limit of AWS. I always look at the new plan first and don't just run it again.
+  - question: How do you go back to the earlier version if a change was bad?
+    answer: |
+      There's no undo button in Terraform. I revert the change in Git, look at the plan and apply it. That works for settings. It doesn't work for data: if a database was deleted, the code can only create an empty one. So for anything critical I take a snapshot before, make small changes, and try it in the test environment first. For the application itself, I'd rather go back with the deployment tool and not with Terraform.
+  - question: What is drift, and how do you deal with it?
+    answer: |
+      Drift means that the real infrastructure is different from the code, usually because someone changed something in the console. I find it with `terraform plan -refresh-only`, or with a normal `plan` that runs every night and sends a message if there's a difference.
+
+      Then I ask why it was changed. If it was a good emergency fix, I add it to the code. If not, `apply` puts it back. To prevent it, people only get read access to production in the console.
+
+      [Your example: drift you found, and how you solved it]
+  - question: Someone added a policy by hand to a bucket that Terraform created. What happens, and what do you do?
+    answer: |
+      It depends. If the bucket policy is in our Terraform code, the next plan shows the difference and would put ours back. If our code doesn't have a policy at all, Terraform usually doesn't even notice, because it's a separate resource.
+
+      I'd find out who did it and why, CloudTrail shows that. If it's needed, I write it into the code and import it. If it isn't, I remove it, after asking, because some system may already depend on it.
+  - question: A resource was removed from the code, but it still exists in AWS. How can that be, and how do you fix it?
+    answer: |
+      Normally Terraform would destroy it at the next `apply`. So either nobody has applied since, or it was taken out of the state, with `state rm` or a `removed` block. Or it was never made by Terraform. I check with `terraform state list`. If it's still there, a plan shows the deletion. If not, I decide: delete it by hand, or put it back into the code and import it.
+  - question: The `apply` worked, but the application can't be reached. How do you find the problem?
+    answer: |
+      `apply` only says that AWS accepted everything, not that it works. So I debug it like any other system: is the server healthy, did the startup script run, are the security groups and routes right, does DNS point to it? The log of `user_data` is in `/var/log/cloud-init-output.log`, and the mistake is often there. If I see a wrong value, I look with `terraform state show` at what Terraform really set. For more details there's `TF_LOG=DEBUG`.
+
+import:
+  - question: How do you bring something that was created by hand under Terraform?
+    answer: |
+      With an `import` block. I write which real ID belongs to which resource in the code, and run `plan`. With `-generate-config-out=generated.tf` Terraform even writes a first version of the code, which I then clean up. The goal is a plan that says "no changes" besides the import. Only then do I apply.
+
+      The older way is `terraform import aws_s3_bucket.logs my-bucket`. That writes to the state immediately, so the block is safer, because it can be reviewed.
+  - question: How do you import an existing VPC safely?
+    answer: |
+      First I make a list of what belongs to it: subnets, route tables, gateways, security groups, because they're all separate resources. I save a copy of the state. Then I import the VPC and its parts step by step, and adjust the code until the plan shows no changes. I look very carefully for "destroy" or "replace", because replacing a VPC would take everything down. And I'd add `prevent_destroy` from the start.
+  - question: How would you move more than 100 existing resources to Terraform?
+    answer: |
+      Not all at once. I'd sort them by what belongs together, like network, databases and services, and give each group its own state. I start with something harmless to learn. I'd create the import blocks with a script, because 100 by hand leads to mistakes, and let Terraform write the code. For every group the plan has to show no changes before we go on. And during that time the team has to stop changing those things by hand, otherwise you never finish.
+
+structure:
+  - question: How do you organise Terraform for development, staging and production?
+    answer: |
+      I make modules for the parts, and a folder for each environment that uses them with its own values and its own state. So production can have three zones and big servers, and development one small one, but it's the same code. Best is also a separate AWS account for each.
+
+      I don't like workspaces for this, because you can't see in the code where you are, and it's easy to apply to production by mistake.
+  - question: How do you handle variables in Terraform?
+    answer: |
+      I declare them with a type and a description, and only give a default if it makes sense everywhere. I add a `validation` if only some values are allowed. The values for each environment are in `tfvars` files. Secrets aren't, those come from the pipeline as `TF_VAR_...` or from a secrets manager. For values that I calculate from others, like a common name or tags, I use `locals`.
+  - question: How do you create a resource only in some environments?
+    answer: |
+      With `count`: `count = var.environment == "prod" ? 0 : 1`. Zero means that it isn't created. I'd rather use a variable that says what it's for, like `enable_bastion`, than compare the name of the environment everywhere. When I use the resource somewhere else, I have to remember that it's a list now, so I write `one(aws_instance.bastion[*].id)`.
+  - question: What's the difference between `count` and `for_each`?
+    answer: |
+      `count` makes numbered copies: 0, 1, 2. `for_each` gives each one a name, from a map or a set. That matters when you remove one. If I delete the first of three with `count`, the others move up, and Terraform changes or replaces them. With `for_each` only that one goes. So I use `count` just for "yes or no", and `for_each` for everything that's a list, like users or subnets.
+  - question: What are dynamic blocks?
+    answer: |
+      They create repeated blocks inside a resource from a list. The typical case is a security group: instead of writing five `ingress` blocks, I have a list of ports and one dynamic block. I don't use them much, because the code gets harder to read. For security groups, separate rule resources with `for_each` are better anyway, because then changing one rule doesn't touch the others.
+  - question: How do you manage several regions or AWS accounts with Terraform?
+    answer: |
+      With several provider configurations. For a second region I add a provider with an `alias` and another region, and give it to the module. For another account, the provider gets `assume_role` with a role in that account. So the pipeline logs in once and changes into the account it needs. I still keep a separate state for each account and region, because if one region has a problem, I want to be able to work on the other.
+  - question: How do you read information about something that Terraform didn't create?
+    answer: |
+      With a data source. For example `data "aws_vpc" "main"` with a filter on the tag gives me the ID of an existing VPC, and I use it as `data.aws_vpc.main.id`. That's better than copying IDs into the code. I also use it for the newest Amazon Linux image. There's one risk: if that value changes, my plan changes too, so for servers I'd fix the version.
+  - question: Design a module for an application with a web server, an API and a database.
+    answer: |
+      I wouldn't make it one big module. I'd make three: network, service and database. The service module I use twice, for the web server and the API, with a different image and port. The network gives out the subnet IDs, and the others take them as input.
+
+      The database gets its own state if possible, because it changes rarely and must not be at risk when someone deploys the website. Each module has few inputs with good defaults, outputs for what others need, and a short README with an example.
+
+safety:
+  - question: What does the `lifecycle` block do?
+    answer: |
+      It changes how Terraform treats a resource. `prevent_destroy` stops every plan that would delete it, which I use for databases and for the bucket with the state. `create_before_destroy` makes the new one before the old one goes, so there's no gap. And `ignore_changes` is for settings that something else changes, like the number of servers with auto scaling. One catch: if I remove the whole block from the code, `prevent_destroy` is gone too. So I also switch on the protection in AWS.
+  - question: How do you make sure that nobody deletes critical infrastructure by mistake?
+    answer: |
+      Several layers. People don't apply from their laptop, only the pipeline does, and a colleague has to approve the plan. For databases and state there's `prevent_destroy`, deletion protection in AWS, and backups. The pipeline can also stop when the plan contains a deletion. And junior colleagues get an account where they can break things.
+
+      If it happens anyway, I don't blame the person. If one command can delete production, the process was wrong.
+  - question: What did `taint` do, and what do you use today?
+    answer: |
+      `terraform taint` marked a resource as broken, so the next `apply` replaced it. Today I use `terraform apply -replace="aws_instance.web"`, because there I see it in the plan before it happens. With `taint`, the state was already changed, and a colleague could be surprised by it. I need it for example when a server has a problem from its startup script, and I want a fresh one.
+  - question: What's the difference between `state mv`, `state rm` and `import`?
+    answer: |
+      They all only change what Terraform knows, not the real things. `import` adds something that already exists. `state mv` gives it a new name or moves it into a module, so it isn't created again. `state rm` makes Terraform forget it, but it keeps running. Today I prefer the blocks in the code for that: `import`, `moved` and `removed`. They go through review and work the same in every environment.
+
+scenarios:
+  - question: A `plan` takes 20 minutes because there are thousands of resources. What do you do?
+    answer: |
+      The real problem is that one state is too big. I'd split it, for example into network, data and each application. That also makes mistakes smaller. For a quick improvement there's a higher `-parallelism`, but then AWS may slow us down. And `-refresh=false` skips checking the real state, which is fine for a quick look, but not for production. I'd only use `-target` in an emergency, because it does half of the work and people forget the rest.
+  - question: AWS says "Rate exceeded" during an `apply`. What do you do?
+    answer: |
+      We're sending too many requests. The provider already tries again by itself, so it sometimes solves itself. If not, I lower `-parallelism`, for example to 5, and make sure that several pipelines don't run at the same time in one account. Splitting a big state helps too.
+
+      It's different if the error is about a quota, like too many VPCs. Then waiting doesn't help: I clean up or ask for more in Service Quotas, and for big projects I check that before.
+  - question: After an upgrade of the provider, the plan shows changes that nobody made. What do you do?
+    answer: |
+      I don't apply it. I read the changelog and the upgrade guide, because often a default has changed or a setting was renamed. If it's urgent, I go back to the old version with the lock file, and then I have time. Then I do the upgrade as its own change, with no other changes in it, first in test. I use version limits like `~> 6.0`, so a big jump never happens by accident.
+  - question: Terraform reports a cycle between two resources. How do you solve it?
+    answer: |
+      A cycle means that A needs B, and B needs A, so it can't start anywhere. The classic one is two security groups that allow each other. I solve it by taking the connection out: first both groups without rules, and then the rules as separate resources. `terraform graph` helps to see it in a bigger setup. It's sometimes also caused by a `depends_on` that nobody needs, so I check those first.
+  - question: How do you deploy without downtime with Terraform?
+    answer: |
+      With `create_before_destroy` the new servers come first, and the load balancer only sends traffic to them when they're healthy. For blue-green I have two target groups, and I change the weight on the load balancer: first 10%, then everything. If it goes wrong, I change it back.
+
+      But honestly, I'd use Terraform for the infrastructure, and deploy the application with a tool that's made for it, like CodeDeploy, ECS or Argo CD. They check the health and go back on their own.
+  - question: How would you create an EKS cluster with Terraform?
+    answer: |
+      I'd use the official community modules, `terraform-aws-modules/vpc` and `terraform-aws-modules/eks`, because there are many details. I need private subnets in three zones, the cluster, a managed node group, and the add-ons for networking, DNS and storage. Access goes through access entries, because the old `aws-auth` ConfigMap is deprecated.
+
+      I keep what runs inside the cluster out of that code. Argo CD does that, because mixing both makes it hard to delete or upgrade the cluster.
+  - question: How can Terraform help with disaster recovery?
+    answer: |
+      It can build everything again in another region, if the region is a variable and not written in the code twenty times. So I don't have to pay for a complete second copy all the time. But Terraform brings back only the infrastructure, not the data. Databases and files need their own backups in the other region. And the state has to be reachable when the first region is down, so I'd copy that bucket too. And we have to practise it once or twice a year.

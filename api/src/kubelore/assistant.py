@@ -140,8 +140,8 @@ def practise(plan: Plan, messages: list[dict]) -> tuple[str, str]:
         before, about = "", plan.search or (asked[0] if asked else "")
 
     if not interview.questions(about):
-        ready = ", ".join(name.capitalize() for name in interview.SUBJECTS)
-        return f"I can only practise interviews about **{ready}** so far. Shall we start with that?", ""
+        ready = ", ".join({"aws": "AWS"}.get(name, name.capitalize()) for name in interview.SUBJECTS)
+        return f"I can only practise interviews about **{ready}** so far. Which one shall we start with?", ""
     new = interview.pick(about, messages)
     if not new:
         return f"{before}That was the last question I have about this. Well done! Name another topic to go on.", ""
@@ -180,7 +180,7 @@ def respond(question: str, thread_id: str, owner: str):
 
     if plan.kind == "interview_answer":
         known = "\n\n".join(f"Question: {q['question']}\nAnswer: {q['answer']}" for q in interview.closest(f"{plan.search} {question}"))
-        reference = known and f"Checked answers. If one fits the question, stay close to it. They also show the right tone.\n\n{known}"
+        reference = known and f"Checked answers, newer than what you learned. If one fits the question, stay close to it and use its facts. They also show the right tone.\n\n{known}"
         reply = ask(config.ANSWER_MODELS, [{"role": "system", "content": prompts.INTERVIEW_ANSWER.format(reference=reference)}, *messages],
                     effort="medium")
         yield final(thread_id, reply, reply)

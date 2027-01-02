@@ -25,13 +25,13 @@ def words(text: str) -> set[str]:
 
 
 def questions(about: str) -> list[dict]:
-    """The questions about "linux disks", or about everything in "linux". Empty if there are none on that subject."""
+    """The questions about "linux disks", everything in "linux", or everything for "devops". Empty for an unknown subject."""
     wanted = words(about)
-    for topics_found in SUBJECTS.values():
-        chosen = [found for topic, found in topics_found.items() if words(topic) & wanted]
-        if chosen:
-            return [question for found in chosen for question in found]
-    return [q for subject, found in SUBJECTS.items() if subject in about.lower() for topic in found.values() for q in topic]
+    named = {subject: found for subject, found in SUBJECTS.items() if words(subject) & wanted}
+    topics_found = [found for topics in (named or SUBJECTS).values() for topic, found in topics.items() if words(topic) & wanted]
+    if not topics_found and (named or "devop" in wanted):
+        topics_found = [found for topics in (named or SUBJECTS).values() for found in topics.values()]
+    return [question for found in topics_found for question in found]
 
 
 def closest(text: str, limit: int = 4) -> list[dict]:

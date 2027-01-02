@@ -28,6 +28,7 @@ data (runs once) → fills Postgres
 2. The API searches by meaning and by exact words, combines the results, and drops what isn't about the question.
 3. A larger model answers the question, checks the details against what was found, and numbers the sources it used.
 4. YAML is checked against the official Kubernetes schemas. If there's a mistake, the model gets one chance to correct it. You always see the result of the check.
+5. Every quiz question is answered again by a second model that doesn't see the solution. If they disagree, the question is left out.
 
 The check covers the structure of a file. It can't tell if an image exists, or if a file suits your cluster.
 

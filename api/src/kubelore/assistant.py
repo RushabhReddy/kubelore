@@ -1,6 +1,7 @@
 """Answers one question: plan, search, answer, check the YAML."""
 
 import logging
+import random
 import re
 from datetime import date
 from typing import Literal
@@ -22,7 +23,7 @@ PASSAGES = {
     "concept": {"docs": 4, "stackoverflow": 2},
     "yaml": {"docs": 3, "stackoverflow": 2},
     "problem": {"docs": 3, "stackoverflow": 2, "failure": 2},
-    "quiz": {"docs": 6},
+    "quiz": {"docs": 5, "failure": 3},
 }
 
 
@@ -41,6 +42,14 @@ class QuizQuestion(BaseModel):
 
 class Quiz(BaseModel):
     questions: list[QuizQuestion]
+
+
+class Solved(BaseModel):
+    right: list[int]
+
+
+class QuizCheck(BaseModel):
+    questions: list[Solved]
 
 
 def link_sources(answer: str, docs: list[dict]) -> tuple[str, list[dict]]:
@@ -78,18 +87,28 @@ def numbered(passages: list[dict]) -> str:
         for i, p in enumerate(passages, 1))
 
 
-def make_quiz(messages: list[dict], docs: list[dict]) -> list[dict]:
-    """Models sometimes write a broken question, so those are left out."""
+def shuffled(q: QuizQuestion) -> dict:
+    """Models nearly always put the right option first."""
+    options = random.sample(q.options, len(q.options))
+    return {"question": q.question, "options": options, "answer": options.index(q.options[q.answer])}
+
+
+def make_quiz(messages: list[dict], docs: list[dict]):
+    """Models often write questions with two right answers, so each question is answered again without the solution."""
     prompt = prompts.QUIZ.format(version=VERSION, sources=numbered(docs))
-    quiz = ask(config.ANSWER_MODELS, [{"role": "system", "content": prompt}, *messages], result=Quiz)
-    questions = [
-        {**q.model_dump(exclude={"source"}), "source": describe(docs[q.source - 1])}
-        for q in quiz.questions
-        if len(q.options) == 4 and len(set(q.options)) == 4 and 0 <= q.answer < 4 and 1 <= q.source <= len(docs)
-    ]
-    if not questions:
+    quiz = ask(config.ANSWER_MODELS, [{"role": "system", "content": prompt}, *messages], result=Quiz, max_tokens=6000)
+    questions = [q for q in quiz.questions if len(q.options) == 4 and len(set(q.options)) == 4
+                 and 0 <= q.answer < 4 and 1 <= q.source <= len(docs)]
+    yield {"type": "step", "text": "Checking every question"}
+    shown = "\n\n".join("\n".join([f"Question {i}: {q.question}", *(f"{n}: {option}" for n, option in enumerate(q.options))])
+                        for i, q in enumerate(questions, 1))
+    checked = ask(config.CHECK_MODELS, [{"role": "system", "content": prompts.QUIZ_CHECK.format(version=VERSION)},
+                                        {"role": "user", "content": shown}], result=QuizCheck, effort="medium")
+    good = [q for q, found in zip(questions, checked.questions, strict=False) if found.right == [q.answer]]
+    logger.info("%s of %s quiz questions were good", len(good), len(quiz.questions))
+    if not good:
         raise NoAnswer
-    return questions
+    return [{**shuffled(q), "explanation": q.explanation, "source": describe(docs[q.source - 1])} for q in good[:5]]
 
 
 def today() -> str:
@@ -128,8 +147,8 @@ def respond(question: str, thread_id: str, owner: str):
 
     if plan.kind == "quiz":
         yield {"type": "step", "text": "Writing your quiz"}
-        questions = make_quiz(messages, docs)
-        text = f"Here's a quiz with {len(questions)} questions. Pick an answer to see if it's right."
+        questions = yield from make_quiz(messages, docs)
+        text = f"Here's a quiz with {len(questions)} question{'s' if len(questions) > 1 else ''}. Pick an answer to see if it's right."
         asked = "\n".join(f"- {q['question']} (Answer: {q['options'][q['answer']]})" for q in questions)
         yield final(thread_id, f"{text}\n{asked}", text, quiz=questions)
         return

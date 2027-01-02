@@ -1,7 +1,7 @@
 import pytest
 
 from kubelore import assistant
-from kubelore.assistant import Plan, Quiz, QuizQuestion, link_sources
+from kubelore.assistant import Plan, Quiz, QuizCheck, QuizQuestion, link_sources
 from kubelore.llm import NoAnswer
 
 DOCS = [{"source": "docs", "title": f"Page {i}", "heading": "", "author": "", "url": f"https://x/{i}", "content": "text"}
@@ -104,10 +104,30 @@ def test_pasted_yaml_is_checked_before_answering(run):
     assert seen["started"] == question
 
 
+GOOD = QuizQuestion(question="q", options=["a", "b", "c", "d"], answer=2, explanation="e", source=1)
+
+
 def test_broken_quiz_questions_are_left_out(run):
-    good = QuizQuestion(question="q", options=["a", "b", "c", "d"], answer=2, explanation="e", source=1)
-    broken = [good.model_copy(update=change) for change in
+    broken = [GOOD.model_copy(update=change) for change in
               ({"options": ["a", "b"]}, {"options": ["a", "a", "b", "c"]}, {"answer": 4}, {"source": 0})]
-    last, _ = run([Plan(kind="quiz", search="pods"), Quiz(questions=[good, *broken])])
+    checked = QuizCheck(questions=[{"right": [2]}])
+    last, _ = run([Plan(kind="quiz", search="pods"), Quiz(questions=[GOOD, *broken]), checked])
     assert len(last["quiz"]) == 1
     assert last["quiz"][0]["source"]["url"] == "https://x/1"
+
+
+def test_quiz_questions_need_exactly_one_right_answer(run):
+    questions = [GOOD.model_copy(update={"question": name}) for name in ("good", "two right", "other", "none")]
+    checked = QuizCheck(questions=[{"right": found} for found in ([2], [1, 2], [0], [])])
+    last, seen = run([Plan(kind="quiz", search="pods"), Quiz(questions=questions), checked])
+    assert [q["question"] for q in last["quiz"]] == ["good"]
+    assert "explanation" not in str(seen["prompts"][2])  # The checker doesn't see the solution
+
+
+def test_shuffling_keeps_the_right_answer():
+    assert {(q["options"].index("c") == q["answer"]) for q in (assistant.shuffled(GOOD) for _ in range(20))} == {True}
+
+
+def test_a_quiz_without_good_questions_is_an_error(run):
+    with pytest.raises(NoAnswer):
+        run([Plan(kind="quiz", search="pods"), Quiz(questions=[GOOD]), QuizCheck(questions=[])])

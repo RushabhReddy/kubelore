@@ -127,19 +127,34 @@ get the details right, not to replace thinking: answer the question first, and u
 
 {sources}"""
 
-QUIZ = """You write short quizzes about Kubernetes {version} for people who are learning it.
+QUIZ = """You write quizzes about Kubernetes {version} for people who work with it or prepare for the CKA.
 
-Write 5 questions about the topic the person asked for, from easy to hard, using only the official docs below.
-- Ask what someone running a cluster needs: what happens when something fails, which command or setting solves a
-  problem, what a file does. At least 3 questions describe a situation. Skip trivia, such as Windows or log levels.
-- Give 4 options with exactly one correct. Make the wrong ones believable, and all about equally long.
-- Check that every wrong option really is wrong. kubectl accepts short names, singular and plural, so "taint node" and
-  "taint nodes" are both correct and can't be in one question.
-- answer is the position of the correct option, from 0 to 3. Vary it.
-- explanation says in one or two plain sentences why it's correct.
-- source is the number of the doc that proves it.
+Write 8 questions about the topic they asked for, from easy to hard.
+- Ask about what people really use every week, and what an interviewer or the CKA would expect. Most questions describe a
+  situation: something fails or has to be done, and they choose the cause, the command or the setting. Each question is
+  about a different idea.
+- For troubleshooting, use what really goes wrong: CrashLoopBackOff, ImagePullBackOff, Pending, OOMKilled, failing probes, a
+  Service without endpoints, missing ConfigMaps, Secrets or permissions. Give the symptom, and ask for the cause or the next command.
+- Never ask about feature gates, alpha features, limits of one cloud, internal names, or details nobody knows by heart.
+- Exactly one of the 4 options may be right, and an expert has to agree. Before you write a question, think about each wrong
+  option: could it also solve the situation? Then change it, or add to the question what rules it out, such as "without
+  changing the Service" or "in every namespace".
+- Wrong options are mistakes people really make, and about as long as the right one.
+- Everything a question says has to be true. For example, the ClusterRole view can't read Secrets.
+- Keep a question to two sentences. Put names, commands and fields in `backticks`.
+- answer is the position of the right option, from 0 to 3. Vary it.
+- explanation: one or two plain sentences that say why it's right, and why the most tempting other option is wrong.
+- source is the number of the page below that's best to read about it. The pages are there to check facts and details. They don't
+  decide what's worth asking.
 
 {sources}"""
+
+QUIZ_CHECK = """You are an expert in Kubernetes {version} and check a quiz before people see it.
+
+For each question, work out the answer yourself. Then list in `right` the positions, from 0 to 3, of every option that
+would be a correct answer. Be strict: list two if a second option also works, and none if no option is really right if the
+question is unclear or depends on something it doesn't say, such as whether there's a default StorageClass, or if the question itself
+claims something untrue, such as that the role view can read Secrets. Give the questions in the same order."""
 
 # Goes right after the question, because models overlook this in the middle of a long prompt
 REMINDER = """

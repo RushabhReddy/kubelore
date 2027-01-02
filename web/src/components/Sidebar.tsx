@@ -78,6 +78,7 @@ export function Sidebar({ view, version, userName, onNewChat, onDeleted }: Props
   }
 
   const open = view.name === "chat" ? view.id : null;
+  const isNew = view.name === "chat" && !view.id;
 
   const count = chats?.length ?? 0;
   const groups = !found ? groupByDay(chats ?? []) : count ? [{ name: count === 1 ? "1 chat found" : `${count} chats found`, chats: chats ?? [] }] : [];
@@ -88,16 +89,20 @@ export function Sidebar({ view, version, userName, onNewChat, onDeleted }: Props
         <Mascot size={34} />
         <Wordmark height={16} />
       </header>
-      <div className="space-y-2 px-2 pt-2 pb-3">
+      {/* Two plain lines. Only one of them stands out at a time: the search looks like a field while it's used. */}
+      <div className="group/top space-y-0.5 px-2 pt-2">
         <button
           type="button"
           onClick={onNewChat}
-          className="flex min-h-11 w-full items-center gap-2.5 rounded-lg border border-line bg-surface px-3 text-sm font-medium shadow-xs transition-colors hover:bg-hover dark:border-accent/40 dark:bg-accent/15 dark:hover:bg-accent/25"
+          aria-current={isNew ? "page" : undefined}
+          className={`flex w-full items-center gap-2.5 rounded-lg px-3 text-sm font-medium transition-colors ${isNew && !words ? "bg-selected group-has-[input:focus]/top:bg-transparent" : "hover:bg-hover"} ${row}`}
         >
           <span className="text-accent"><Icon name="plus" /></span>
           New chat
         </button>
-        <search className={`flex items-center gap-2.5 rounded-lg border border-transparent px-3 text-muted transition-colors focus-within:border-accent focus-within:bg-surface hover:not-focus-within:bg-hover dark:bg-surface dark:not-focus-within:border-line ${row}`}>
+        <search
+          className={`flex items-center gap-2.5 rounded-lg px-3 text-muted transition-colors focus-within:bg-surface focus-within:ring-1 focus-within:ring-accent focus-within:ring-inset hover:not-focus-within:bg-hover ${words ? "bg-surface ring-1 ring-field ring-inset" : ""} ${row}`}
+        >
           <Icon name="search" />
           <input
             type="search"
@@ -110,7 +115,7 @@ export function Sidebar({ view, version, userName, onNewChat, onDeleted }: Props
           />
         </search>
       </div>
-      <nav aria-label="Chats" className="min-h-0 flex-1 overflow-y-auto border-t border-line px-2 pb-4">
+      <nav aria-label="Chats" className="min-h-0 mt-2 flex-1 overflow-y-auto px-2 pb-4">
         {error && <p role="alert" className="px-3 pt-4 text-sm text-danger">{error}</p>}
         {chats?.length === 0 && !error && (
           <p className="px-3 pt-4 text-sm break-words text-muted">{found ? `No chats with “${found}”.` : "Your chats will appear here."}</p>

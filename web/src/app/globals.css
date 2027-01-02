@@ -12,8 +12,8 @@
   --muted: #5d5f6e;
   --accent: #4a3cc4;
   --on-accent: #ffffff;
-  --mascot: #6a55e0;
-  --mascot-deep: #43309f;
+  --mascot: #7c68e8;
+  --mascot-gills: #d9539b;
   --mascot-ink: #1f1650;
   --wordmark: #43309f;
   --danger: #a93226;
@@ -32,8 +32,8 @@
   --muted: #a5a7b5;
   --accent: #b3a8ff;
   --on-accent: #17123d;
-  --mascot: #8f7df5;
-  --mascot-deep: #5a45cc;
+  --mascot: #9d8cf7;
+  --mascot-gills: #f08bc0;
   --wordmark: #b3a8ff;
   --danger: #f59c90;
   --success: #7fd6a0;
@@ -51,8 +51,8 @@
     --muted: #a5a7b5;
     --accent: #b3a8ff;
     --on-accent: #17123d;
-    --mascot: #8f7df5;
-    --mascot-deep: #5a45cc;
+    --mascot: #9d8cf7;
+    --mascot-gills: #f08bc0;
     --wordmark: #b3a8ff;
     --danger: #f59c90;
     --success: #7fd6a0;
@@ -126,16 +126,16 @@
 /* Once, when every answer in a quiz is right */
 @keyframes flap {
   0%, 100% { transform: rotate(0); }
-  50% { transform: rotate(38deg); }
+  50% { transform: rotate(-20deg); }
 }
 @keyframes lift {
   0%, 100% { transform: translateY(0); }
   40%, 60% { transform: translateY(-7px); }
 }
 .celebrate { animation: lift 1s ease-in-out 150ms; }
-.celebrate .wing { transform-origin: 13px 29px; animation: flap 250ms ease-in-out 150ms 4; }
+.celebrate .gills { transform-origin: 18px 40px; animation: flap 250ms ease-in-out 150ms 4; }
 
-/* The owl on the sign-in page: it looks at the mouse, blinks, and lifts its wings when the button is pointed at */
+/* The axolotl on a box: it looks at the mouse, blinks, and spreads its gills when the sign-in button is pointed at */
 @keyframes blink {
   0%, 95%, 100% { transform: scaleY(1); }
   97.5% { transform: scaleY(0.08); }
@@ -146,9 +146,9 @@
   40%, 80% { transform: rotate(7deg); }
 }
 .greeter .pupils { transform: translate(var(--look-x, 0), var(--look-y, 0)); transition: transform 120ms ease-out; }
-.greeter .mascot-eyes { transform-origin: 32px 26px; animation: blink 5s linear 2s infinite; }
-.greeter .wing { transform-origin: 13px 29px; transition: transform 200ms ease-out; }
-.sign-in:has(.sign-in-button:is(:hover, :focus-visible)) .greeter .wing { transform: rotate(16deg); }
+.greeter .mascot-eyes { transform-origin: 32px 37px; animation: blink 5s linear 2s infinite; }
+.greeter .gills { transform-origin: 18px 40px; transition: transform 200ms ease-out; }
+.sign-in:has(.sign-in-button:is(:hover, :focus-visible)) .greeter .gills { transform: rotate(-12deg); }
 .greeter.sorry { animation: shake-head 600ms ease-in-out 300ms; }
 
 /* While an answer is being prepared */
@@ -179,8 +179,8 @@
 .reveal { animation: reveal 250ms ease-out backwards; }
 
 @media (prefers-reduced-motion: reduce) {
-  .looking, .reveal, .thinking-mascot, .celebrate, .celebrate .wing, .greeter.sorry, .greeter .mascot-eyes { animation: none; }
-  .greeter .pupils, .greeter .wing { transition: none; }
+  .looking, .reveal, .thinking-mascot, .celebrate, .celebrate .gills, .greeter.sorry, .greeter .mascot-eyes { animation: none; }
+  .greeter .pupils, .greeter .gills { transition: none; }
   .thinking-text { background: none; color: var(--muted); animation: none; }
 }
 

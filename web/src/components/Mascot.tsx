@@ -14,7 +14,7 @@ export function Mascot({ size, searching = false }: { size: number; searching?: 
       <g className="mascot-eyes">
         <circle cx="22.5" cy="26" r="10" fill="#fff" />
         <circle cx="41.5" cy="26" r="10" fill="#fff" />
-        <g className={searching ? "looking" : undefined}>
+        <g className={searching ? "looking" : "pupils"}>
           <circle cx="23.5" cy="26" r="5" fill="var(--mascot-ink)" />
           <circle cx="40.5" cy="26" r="5" fill="var(--mascot-ink)" />
           {size >= 40 && (

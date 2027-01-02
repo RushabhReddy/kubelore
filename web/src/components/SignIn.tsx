@@ -1,34 +1,96 @@
 "use client";
 
 import { useSearchParams } from "next/navigation";
+import { useEffect, useRef } from "react";
 import { Mascot } from "./Mascot";
+
+/** Makes the owl look at a point on the screen. */
+function lookAt(owl: HTMLElement, x: number, y: number) {
+  const box = owl.getBoundingClientRect();
+  const [dx, dy] = [x - (box.left + box.width / 2), y - (box.top + box.height * 0.4)];
+  // The pupils may move 3.5 within the drawing of 64, and only a little when the point is close
+  const reach = 3.5 / Math.max(Math.hypot(dx, dy), box.width);
+  owl.style.setProperty("--look-x", `${dx * reach}px`);
+  owl.style.setProperty("--look-y", `${dy * reach}px`);
+}
 
 /** Shown instead of everything else until someone signs in. */
 export function SignIn() {
   const failed = useSearchParams().get("signin") === "failed";
+  const owl = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const follow = (event: PointerEvent) => {
+      if (owl.current && event.pointerType === "mouse") lookAt(owl.current, event.clientX, event.clientY);
+    };
+    window.addEventListener("pointermove", follow);
+    return () => window.removeEventListener("pointermove", follow);
+  }, []);
+
   return (
-    <main className="grid min-h-dvh place-items-center p-6">
-      <div className="w-full max-w-sm">
-        <Mascot size={56} />
-        <h1 className="mt-5 text-2xl font-medium tracking-tight">Sign in to Kubelore</h1>
-        <p className="mt-2 text-muted">
-          Ask about Kubernetes, find out what’s wrong, and get YAML that’s been checked. Your chats are saved to your account.
-        </p>
-        {failed && <p role="alert" className="mt-5 text-sm text-danger">Signing in didn’t work. Please try again.</p>}
-        {/* Not a Link, which could load it before anyone clicks */}
-        <a
-          href="/auth/login"
-          className="mt-6 flex min-h-12 items-center justify-center gap-2.5 rounded-md bg-accent px-4 font-medium text-on-accent transition-opacity hover:opacity-90"
-        >
-          <svg aria-hidden width={20} height={20} viewBox="0 0 16 16" fill="currentColor">
-            <path d="M8 0a8 8 0 0 0-2.53 15.590c.4.070.55-.170.55-.380v-1.490c-2.010.370-2.530-.490-2.690-.940-.090-.230-.480-.940-.820-1.130-.280-.150-.680-.520-.010-.530.630-.010 1.080.580 1.230.820.720 1.210 1.870.870 2.330.660.070-.520.280-.870.510-1.070-1.780-.200-3.640-.890-3.640-3.950 0-.870.310-1.590.820-2.150-.080-.200-.360-1.020.080-2.120 0 0 .670-.210 2.200.820a7.600 7.600 0 0 1 4 0c1.530-1.040 2.200-.820 2.200-.820.440 1.100.160 1.920.080 2.120.510.560.820 1.270.820 2.150 0 3.070-1.870 3.750-3.650 3.950.290.250.540.730.540 1.480v2.200c0 .210.150.460.550.380A8 8 0 0 0 8 0z" />
-          </svg>
-          Sign in with GitHub
-        </a>
-        <p className="mt-4 text-sm text-muted">
-          Kubelore only sees your public GitHub profile. Your messages are sent to Groq or Google to be answered, so don’t paste anything confidential.
-        </p>
+    <main className="sign-in grid min-h-dvh lg:grid-cols-2">
+      <div className="grid place-items-center px-6 py-12 sm:px-10">
+        <div className="w-full max-w-md">
+          <div className="flex items-center gap-3">
+            <div ref={owl} className={`greeter w-fit ${failed ? "sorry" : ""}`}>
+              <Mascot size={88} />
+            </div>
+            <p className="text-2xl font-semibold tracking-tight">Kubelore</p>
+          </div>
+          <h1 className="mt-6 text-3xl font-semibold tracking-tight text-balance sm:text-4xl">Get better at Kubernetes</h1>
+          <p className="mt-3 text-lg text-muted text-pretty">
+            It explains things simply, helps you fix broken Pods, and practises real interview questions with you.
+          </p>
+          {failed && <p role="alert" className="mt-5 text-danger">Signing in didn’t work. Please try again.</p>}
+          {/* Not a Link, which could load it before anyone clicks */}
+          <a
+            href="/auth/login"
+            className="sign-in-button mt-7 flex min-h-12 items-center justify-center gap-2.5 rounded-md bg-accent px-4 font-medium text-on-accent transition-opacity hover:opacity-90"
+          >
+            <svg aria-hidden width={20} height={20} viewBox="0 0 16 16" fill="currentColor">
+              <path d="M8 0a8 8 0 0 0-2.53 15.590c.4.070.55-.170.55-.380v-1.490c-2.010.370-2.530-.490-2.690-.940-.090-.230-.480-.940-.820-1.130-.280-.150-.680-.520-.010-.530.630-.010 1.080.580 1.230.820.720 1.210 1.870.870 2.330.660.070-.520.280-.870.510-1.070-1.780-.200-3.640-.890-3.640-3.950 0-.870.310-1.590.820-2.150-.080-.200-.360-1.020.080-2.120 0 0 .670-.210 2.200.820a7.600 7.600 0 0 1 4 0c1.530-1.040 2.200-.820 2.200-.820.440 1.100.160 1.920.080 2.120.510.560.820 1.270.820 2.150 0 3.070-1.870 3.750-3.650 3.950.290.250.540.730.540 1.480v2.200c0 .210.150.460.550.380A8 8 0 0 0 8 0z" />
+            </svg>
+            Sign in with GitHub
+          </a>
+          <p className="mt-4 text-sm text-muted">
+            Kubelore only sees your public GitHub profile. Your messages are sent to Groq or Google to be answered, so don’t paste anything confidential.
+          </p>
+        </div>
       </div>
+      <Example />
     </main>
+  );
+}
+
+const code = "rounded-[3px] bg-hover px-1.5 py-0.5 font-mono text-[0.9em]";
+
+/** A piece of a practice interview, so that people see what Kubelore does before they sign in. */
+function Example() {
+  return (
+    <figure className="grid place-items-center border-t border-line bg-side px-6 py-12 sm:px-10 lg:border-t-0 lg:border-l">
+      <div className="w-full max-w-lg">
+        <figcaption className="text-sm text-muted">Example from a practice interview</figcaption>
+        <div className="mt-5 space-y-5 leading-relaxed">
+          <p className="font-semibold">
+            A Pod is in <code className={code}>CrashLoopBackOff</code>. What do you do?
+          </p>
+          <p className="ml-auto w-fit max-w-[85%] rounded-lg bg-hover px-4 py-2.5">
+            I’d check the logs and describe the Pod to see what’s happening.
+          </p>
+          <p>
+            Good start, those are the right two commands. Add <code className={code}>--previous</code> to the logs, or you may only see the new
+            container and not the one that crashed.
+          </p>
+          <div>
+            <p className="font-semibold">How you could say it:</p>
+            <blockquote className="mt-2 border-l-2 border-accent pl-4 text-muted">
+              “I start with <code className={code}>kubectl logs --previous</code>, because that shows the container that crashed. Then I describe the Pod
+              for the exit code and the events.”
+            </blockquote>
+          </div>
+        </div>
+      </div>
+    </figure>
   );
 }

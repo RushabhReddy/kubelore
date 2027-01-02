@@ -128,6 +128,22 @@
 .celebrate { animation: lift 1s ease-in-out 150ms; }
 .celebrate .wing { transform-origin: 13px 29px; animation: flap 250ms ease-in-out 150ms 4; }
 
+/* The owl on the sign-in page: it looks at the mouse, blinks, and lifts its wings when the button is pointed at */
+@keyframes blink {
+  0%, 95%, 100% { transform: scaleY(1); }
+  97.5% { transform: scaleY(0.08); }
+}
+@keyframes shake-head {
+  0%, 100% { transform: rotate(0); }
+  20%, 60% { transform: rotate(-7deg); }
+  40%, 80% { transform: rotate(7deg); }
+}
+.greeter .pupils { transform: translate(var(--look-x, 0), var(--look-y, 0)); transition: transform 120ms ease-out; }
+.greeter .mascot-eyes { transform-origin: 32px 26px; animation: blink 5s linear 2s infinite; }
+.greeter .wing { transform-origin: 13px 29px; transition: transform 200ms ease-out; }
+.sign-in:has(.sign-in-button:is(:hover, :focus-visible)) .wing { transform: rotate(16deg); }
+.greeter.sorry { animation: shake-head 600ms ease-in-out 300ms; }
+
 /* While an answer is being prepared */
 @keyframes sniff {
   0%, 100% { transform: translateY(0) rotate(0); }
@@ -156,7 +172,8 @@
 .reveal { animation: reveal 250ms ease-out backwards; }
 
 @media (prefers-reduced-motion: reduce) {
-  .looking, .reveal, .thinking-mascot, .celebrate, .celebrate .wing { animation: none; }
+  .looking, .reveal, .thinking-mascot, .celebrate, .celebrate .wing, .greeter.sorry, .greeter .mascot-eyes { animation: none; }
+  .greeter .pupils, .greeter .wing { transition: none; }
   .thinking-text { background: none; color: var(--muted); animation: none; }
 }
 

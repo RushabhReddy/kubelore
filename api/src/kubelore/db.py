@@ -172,6 +172,13 @@ def delete_chat(chat_id: str, owner: str) -> bool:
         return found
 
 
+def delete_everything(owner: str):
+    with pool.connection() as connection:
+        connection.execute("DELETE FROM messages WHERE thread_id IN (SELECT id FROM chats WHERE owner = %s)", (owner,))
+        connection.execute("DELETE FROM chats WHERE owner = %s", (owner,))
+        connection.execute("DELETE FROM attempts WHERE owner = %s", (owner,))
+
+
 def progress(owner: str) -> dict[str, bool]:
     with pool.connection() as connection:
         rows = connection.execute("SELECT task_id, bool_or(passed) AS solved FROM attempts WHERE owner = %s "

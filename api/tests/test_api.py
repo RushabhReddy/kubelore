@@ -103,3 +103,10 @@ def test_every_route_asks_whose_it_is():
         for method in methods.values():
             needs_owner = any(p["name"] == "X-Owner" and p["required"] for p in method.get("parameters", []))
             assert needs_owner or path in open_to_all, path
+
+
+def test_an_account_is_deleted_only_for_its_owner(monkeypatch):
+    deleted = []
+    monkeypatch.setattr(api.db, "delete_everything", deleted.append)
+    assert client.delete("/account", headers={"X-Owner": "github:1"}).status_code == 204
+    assert deleted == ["github:1"]

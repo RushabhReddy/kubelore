@@ -79,6 +79,8 @@ For a public address, set `SITE_HOST` too, and use https. Kubelore refuses to wo
 Anyone with a GitHub account can sign in. Kubelore asks GitHub for the public profile only, and doesn't keep the access it
 gets. It remembers who you are for 7 days in a signed cookie. To sign everyone out at once, change `SESSION_SECRET`.
 
+Click your name in the menu if you want to delete your account with everything saved in it.
+
 ## Privacy
 
 Messages are sent to Groq or Google to be answered, and kept in your own database. Likely passwords, tokens, keys and the

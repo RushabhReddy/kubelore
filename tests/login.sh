@@ -24,6 +24,7 @@ check "visitors are asked to sign in" grep -q "Sign in with GitHub" <<<"$(curl -
 for path in chats chats/x practice practice/role practice/role/solution; do
   check "visitors can't read $path" test "$(status "$site/api/$path")" = 401
 done
+check "visitors can't delete an account" test "$(status -X DELETE "$site/api/account")" = 401
 for path in chat feedback practice/role; do
   check "visitors can't send to $path" test "$(status -d '{}' "$site/api/$path")" = 401
 done
@@ -35,6 +36,13 @@ check "someone signed in sees their name" grep -q "user1" <<<"$(curl -sSf -b "$o
 check "they can save an answer" curl -sSf -b "$one" -H 'Content-Type: application/json' -d "$answer" "$task"
 check "they get it back" jq -e '.answer == "kind: Role"' <<<"$(curl -sSf -b "$one" "$task")"
 check "someone else doesn't see it" jq -e '.answer == null' <<<"$(curl -sSf -b "$two" -H 'X-Owner: github:1' "$task")"
+
+check "the other person can save one too" curl -sSf -b "$two" -H 'Content-Type: application/json' -d "$answer" "$task"
+check "other websites can't delete an account" \
+  test "$(status -X DELETE -b "$one" -H 'Origin: https://example.com' "$site/api/account")" = 403
+check "someone can delete their account" curl -sSf -X DELETE -b "$one" "$site/api/account"
+check "their answer is gone" jq -e '.answer == null' <<<"$(curl -sSf -b "$one" "$task")"
+check "the other person's answer isn't" jq -e '.answer == "kind: Role"' <<<"$(curl -sSf -b "$two" "$task")"
 
 start=$(curl -sS -o /dev/null -D - "$site/auth/login")
 check "signing in goes to GitHub" grep -qi '^location: https://github.com/login/oauth/authorize?.*state=.*code_challenge=' <<<"$start"

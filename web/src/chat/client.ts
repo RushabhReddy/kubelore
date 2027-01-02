@@ -73,6 +73,11 @@ export async function signOut() {
   window.location.assign("/");
 }
 
+export async function deleteAccount() {
+  await call<void>("account", { method: "DELETE" });
+  await signOut();
+}
+
 export const listChats = (words: string) => call<ChatInfo[]>(`chats?words=${encodeURIComponent(words)}`);
 export const deleteChat = (id: string) => call<void>(`chats/${id}`, { method: "DELETE" });
 export const loadPractice = () => call<Practice>("practice");

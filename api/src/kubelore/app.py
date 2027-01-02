@@ -110,6 +110,12 @@ def delete_chat(chat_id: str, owner: Owner):
         raise HTTPException(404)
 
 
+@app.delete("/account", status_code=204)
+def delete_account(owner: Owner):
+    """An account is only what someone saved here, so nothing is left of it after this."""
+    db.delete_everything(owner)
+
+
 class Attempt(BaseModel):
     answer: Text = Field(min_length=1, max_length=6000)
 

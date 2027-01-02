@@ -33,7 +33,7 @@ export function Account({ name }: { name: string }) {
   }
 
   return (
-    <footer className="shrink-0 border-t border-line p-2">
+    <footer className="shrink-0 border-t border-line p-3">
       <button
         type="button"
         title={name}

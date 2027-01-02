@@ -12,7 +12,7 @@ import { Mascot } from "./Mascot";
 import { Wordmark } from "./Wordmark";
 
 // Easy to hit with a finger, and more chats on the screen with a mouse
-const row = "min-h-11 pointer-fine:min-h-9";
+const row = "min-h-11 pointer-fine:min-h-10";
 
 type Props = {
   view: View;
@@ -30,7 +30,7 @@ function Title({ text, found }: { text: string; found: string }) {
   if (!found) return <span className="min-w-0 flex-1 truncate">{text}</span>;
   if (at === -1)
     return (
-      <span className="min-w-0 flex-1 py-1.5">
+      <span className="min-w-0 flex-1 py-2">
         <span className="block truncate">{text}</span>
         <span className="block text-xs font-normal text-muted">Found in the messages</span>
       </span>
@@ -85,12 +85,12 @@ export function Sidebar({ view, version, userName, onNewChat, onDeleted }: Props
 
   return (
     <div className="flex h-full flex-col bg-side">
-      <header className="flex h-14 shrink-0 items-center gap-2 px-4">
+      <header className="flex h-14 shrink-0 items-center gap-2 px-5 pt-2">
         <Mascot size={34} />
         <Wordmark height={16} />
       </header>
       {/* Two plain lines. Only one of them stands out at a time: the search looks like a field while it's used. */}
-      <div className="group/top space-y-0.5 px-2 pt-2">
+      <div className="group/top space-y-1.5 px-3 pt-4">
         <button
           type="button"
           onClick={onNewChat}
@@ -115,15 +115,15 @@ export function Sidebar({ view, version, userName, onNewChat, onDeleted }: Props
           />
         </search>
       </div>
-      <nav aria-label="Chats" className="min-h-0 mt-2 flex-1 overflow-y-auto px-2 pb-4">
-        {error && <p role="alert" className="px-3 pt-4 text-sm text-danger">{error}</p>}
+      <nav aria-label="Chats" className="min-h-0 mt-3 flex-1 overflow-y-auto px-3 pb-6">
+        {error && <p role="alert" className="px-3 pt-6 text-sm text-danger">{error}</p>}
         {chats?.length === 0 && !error && (
-          <p className="px-3 pt-4 text-sm break-words text-muted">{found ? `No chats with “${found}”.` : "Your chats will appear here."}</p>
+          <p className="px-3 pt-6 text-sm break-words text-muted">{found ? `No chats with “${found}”.` : "Your chats will appear here."}</p>
         )}
         {groups.map((group) => (
           <section key={group.name} aria-label={group.name}>
-            <h2 className="px-3 pt-4 pb-1.5 text-xs font-medium text-muted">{group.name}</h2>
-            <ul className="space-y-0.5">
+            <h2 className="px-3 pt-6 pb-2 text-xs font-medium text-muted">{group.name}</h2>
+            <ul className="space-y-1">
               {group.chats.map((chat) =>
                 asking === chat.id ? (
                   <li key={chat.id} className={`flex items-center gap-1 rounded-lg bg-surface pl-3 text-sm ${row}`}>
@@ -146,7 +146,7 @@ export function Sidebar({ view, version, userName, onNewChat, onDeleted }: Props
                       type="button"
                       aria-label={`Delete chat: ${chat.title}`}
                       onClick={() => setAsking(chat.id)}
-                      className="absolute inset-y-0 right-0 grid w-11 place-items-center rounded-lg text-muted pointer-fine:w-9 hover:text-ink [@media(hover:hover)]:not-focus-visible:not-group-hover:opacity-0"
+                      className="absolute inset-y-0 right-0 grid w-11 place-items-center rounded-lg text-muted pointer-fine:w-10 hover:text-ink [@media(hover:hover)]:not-focus-visible:not-group-hover:opacity-0"
                     >
                       <Icon name="bin" size={16} />
                     </button>

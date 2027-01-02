@@ -144,7 +144,7 @@
 .greeter .pupils { transform: translate(var(--look-x, 0), var(--look-y, 0)); transition: transform 120ms ease-out; }
 .greeter .mascot-eyes { transform-origin: 32px 26px; animation: blink 5s linear 2s infinite; }
 .greeter .wing { transform-origin: 13px 29px; transition: transform 200ms ease-out; }
-.sign-in:has(.sign-in-button:is(:hover, :focus-visible)) .wing { transform: rotate(16deg); }
+.sign-in:has(.sign-in-button:is(:hover, :focus-visible)) .greeter .wing { transform: rotate(16deg); }
 .greeter.sorry { animation: shake-head 600ms ease-in-out 300ms; }
 
 /* While an answer is being prepared */

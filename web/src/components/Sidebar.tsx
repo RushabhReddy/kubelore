@@ -27,16 +27,16 @@ type Props = {
 /** With the words that were searched for marked, or a note when they're only in the messages. */
 function Title({ text, found }: { text: string; found: string }) {
   const at = found ? text.toLowerCase().indexOf(found.toLowerCase()) : -1;
-  if (!found) return <span className="truncate">{text}</span>;
+  if (!found) return <span className="min-w-0 flex-1 truncate">{text}</span>;
   if (at === -1)
     return (
-      <span className="min-w-0 py-1.5">
+      <span className="min-w-0 flex-1 py-1.5">
         <span className="block truncate">{text}</span>
         <span className="block text-xs font-normal text-muted">Found in the messages</span>
       </span>
     );
   return (
-    <span className="truncate">
+    <span className="min-w-0 flex-1 truncate">
       {text.slice(0, at)}
       <mark className="rounded-xs bg-accent/25 text-ink">{text.slice(at, at + found.length)}</mark>
       {text.slice(at + found.length)}
@@ -123,7 +123,7 @@ export function Sidebar({ view, version, userName, onNewChat, onDeleted }: Props
         {groups.map((group) => (
           <section key={group.name} aria-label={group.name}>
             <h2 className="px-3 pt-4 pb-1.5 text-xs font-medium text-muted">{group.name}</h2>
-            <ul>
+            <ul className="space-y-0.5">
               {group.chats.map((chat) =>
                 asking === chat.id ? (
                   <li key={chat.id} className={`flex items-center gap-1 rounded-lg bg-surface pl-3 text-sm ${row}`}>
@@ -132,12 +132,13 @@ export function Sidebar({ view, version, userName, onNewChat, onDeleted }: Props
                     <button type="button" onClick={() => remove(chat.id)} className={`rounded-md px-3 font-medium text-danger ${row}`}>Delete</button>
                   </li>
                 ) : (
-                  <li key={chat.id} className={`group flex items-center rounded-lg transition-colors ${open === chat.id ? "bg-selected font-medium" : "hover:bg-hover"}`}>
+                  <li key={chat.id} className={`group relative rounded-lg transition-colors ${open === chat.id ? "bg-selected font-medium" : "hover:bg-hover"}`}>
                     <Link
                       href={`/c/${chat.id}`}
                       title={chat.title}
                       aria-current={open === chat.id ? "page" : undefined}
-                      className={`flex min-w-0 flex-1 items-center rounded-lg px-3 text-sm ${row}`}
+                      // The bin lies over the end of the name, which fades out there. So nothing moves when it appears.
+                      className={`flex items-center rounded-lg px-3 text-sm [--fade:linear-gradient(to_left,transparent_1.75rem,#000_3.25rem)] group-hover:*:[mask-image:var(--fade)] group-has-[button:focus-visible]:*:[mask-image:var(--fade)] [@media(hover:none)]:pr-11 ${row}`}
                     >
                       <Title text={chat.title} found={found} />
                     </Link>
@@ -145,7 +146,7 @@ export function Sidebar({ view, version, userName, onNewChat, onDeleted }: Props
                       type="button"
                       aria-label={`Delete chat: ${chat.title}`}
                       onClick={() => setAsking(chat.id)}
-                      className={`grid w-11 shrink-0 place-items-center overflow-hidden rounded-lg text-muted pointer-fine:w-9 hover:text-ink [@media(hover:hover)]:not-focus-visible:not-group-hover:w-0 ${row}`}
+                      className="absolute inset-y-0 right-0 grid w-11 place-items-center rounded-lg text-muted pointer-fine:w-9 hover:text-ink [@media(hover:hover)]:not-focus-visible:not-group-hover:opacity-0"
                     >
                       <Icon name="bin" size={16} />
                     </button>

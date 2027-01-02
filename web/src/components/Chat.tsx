@@ -66,6 +66,7 @@ export function Chat({ id: chatId, onStart, onSaved, onNewChat }: Props) {
   useEffect(() => () => request.current?.abort(), []);
 
   async function ask(question: string, replaceId?: string) {
+    setDraft({ text: "" }); // Or the example would be back in the box, which is a new one from the first question on
     if (!threadId.current) {
       threadId.current = newId();
       onStart(threadId.current);

@@ -103,9 +103,13 @@
 .answer :is(h1, h2, h3, h4) { font-weight: 600; }
 .answer a { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
 .answer :not(pre) > code { background: var(--hover); border-radius: 3px; padding: 0.1em 0.35em; font-size: 0.9em; }
+.answer hr { border-color: var(--line); margin-block: 1.5em; }
+.answer blockquote { border-left: 2px solid var(--accent); padding-left: 1em; }
+.answer blockquote > * + * { margin-top: 0.6em; }
 .answer pre { overflow-x: auto; }
 /* Words stay whole; a wide table scrolls sideways instead */
 .answer table { min-width: 100%; overflow-wrap: normal; border-collapse: collapse; }
+.answer tr:last-child td { border-bottom: 0; }
 .answer :is(th, td) { border-bottom: 1px solid var(--line); padding: 0.45em 1em 0.45em 0; text-align: left; }
 
 @keyframes look {

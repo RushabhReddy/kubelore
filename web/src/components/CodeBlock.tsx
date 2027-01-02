@@ -37,19 +37,33 @@ export function CodeBlock({ text, check }: { text: string; check?: Check }) {
     URL.revokeObjectURL(url);
   }
 
+  const pre = (
+    <pre tabIndex={0} aria-label="Code" role="group" className="min-w-0 flex-1 overflow-x-auto p-4 font-mono text-sm leading-6 [overflow-wrap:normal]">
+      <code>{text}</code>
+    </pre>
+  );
+  const copyButton = (
+    <>
+      <span role="status" className="text-sm text-muted">{note}</span>
+      <button type="button" onClick={copy} className={button}>Copy</button>
+    </>
+  );
+
+  // A single command doesn't need a bar above it
+  if (!check && !text.includes("\n")) {
+    return <div className="night flex items-center rounded-lg border border-line bg-surface pr-1 text-ink">{pre}{copyButton}</div>;
+  }
+
   return (
     <div className="night overflow-hidden rounded-lg border border-line bg-surface text-ink">
       <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-3 border-b border-line pr-1 pl-4">
         {check ? <CheckResult check={check} /> : <p className="text-sm text-muted">Code</p>}
         <div className="ml-auto flex items-center">
-          <span role="status" className="text-sm text-muted">{note}</span>
-          <button type="button" onClick={copy} className={button}>Copy</button>
+          {copyButton}
           {check && <button type="button" onClick={download} className={button}>Download</button>}
         </div>
       </div>
-      <pre tabIndex={0} aria-label="Code" role="group" className="overflow-x-auto p-4 font-mono text-sm leading-6 [overflow-wrap:normal]">
-        <code>{text}</code>
-      </pre>
+      {pre}
       {check && check.problems.length > 0 && (
         <div className="border-t border-line px-4 py-3 text-sm text-danger">
           {check.problems.map((problem) => <p key={problem} className="break-words">{problem}</p>)}

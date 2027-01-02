@@ -1,33 +1,13 @@
 "use client";
 
 import { useSearchParams } from "next/navigation";
-import { useEffect, useRef } from "react";
+import { Greeter } from "./Greeter";
 import { Mascot } from "./Mascot";
 import { Wordmark } from "./Wordmark";
-
-/** Makes the owl look at a point on the screen. */
-function lookAt(owl: HTMLElement, x: number, y: number) {
-  const box = owl.getBoundingClientRect();
-  const [dx, dy] = [x - (box.left + box.width / 2), y - (box.top + box.height * 0.4)];
-  // The pupils may move 3.5 within the drawing of 64, and only a little when the point is close
-  const reach = 3.5 / Math.max(Math.hypot(dx, dy), box.width);
-  owl.style.setProperty("--look-x", `${dx * reach}px`);
-  owl.style.setProperty("--look-y", `${dy * reach}px`);
-}
 
 /** Shown instead of everything else until someone signs in. */
 export function SignIn() {
   const failed = useSearchParams().get("signin") === "failed";
-  const owl = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const follow = (event: PointerEvent) => {
-      if (owl.current && event.pointerType === "mouse") lookAt(owl.current, event.clientX, event.clientY);
-    };
-    window.addEventListener("pointermove", follow);
-    return () => window.removeEventListener("pointermove", follow);
-  }, []);
 
   return (
     <main className="sign-in grid min-h-dvh lg:grid-cols-2">
@@ -58,9 +38,7 @@ export function SignIn() {
         </div>
       </div>
       <Example>
-        <div ref={owl} className={`greeter absolute right-8 bottom-full -mb-2 ${failed ? "sorry" : ""}`}>
-          <Mascot size={96} />
-        </div>
+        <Greeter size={96} className={`right-8 ${failed ? "sorry" : ""}`} />
       </Example>
     </main>
   );

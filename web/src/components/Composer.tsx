@@ -47,7 +47,7 @@ export function Composer({ draft, busy, followUp, onSend, onStop }: Props) {
         e.preventDefault();
         submit();
       }}
-      className={`flex gap-2 rounded-lg border border-field bg-surface p-2 transition-colors has-[textarea:focus]:border-accent has-[textarea:focus]:ring-1 has-[textarea:focus]:ring-accent ${followUp ? "items-end" : "flex-col shadow-sm"}`}
+      className={`flex gap-2 rounded-xl border border-field bg-surface p-2 transition-colors has-[textarea:focus]:border-accent ${followUp ? "items-end" : "flex-col shadow-sm"}`}
     >
       <textarea
         ref={input}

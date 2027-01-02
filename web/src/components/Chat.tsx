@@ -5,6 +5,7 @@ import { askQuestion, loadChat, newId } from "@/chat/client";
 import { useTitle } from "@/chat/title";
 import type { Turn } from "@/chat/types";
 import { Composer } from "./Composer";
+import { Greeter } from "./Greeter";
 import { Icon } from "./Icon";
 import { Message } from "./Message";
 import { TurnView } from "./TurnView";
@@ -123,20 +124,25 @@ export function Chat({ id: chatId, onStart, onSaved, onNewChat }: Props) {
       ) : turns.length === 0 ? (
         <main className="flex min-h-0 flex-1 flex-col overflow-y-auto px-4 sm:px-8">
           <div className="mx-auto my-auto w-full max-w-2xl py-8">
-            <h1 className="mb-6 text-center text-2xl font-semibold tracking-tight text-balance sm:text-[1.75rem]">
+            <h1 className="mb-6 pr-24 text-2xl font-semibold tracking-tight text-balance sm:text-3xl">
               What are you working on?
             </h1>
-            {composer}
-            <ul aria-label="Examples" className="mt-4 flex flex-wrap justify-center gap-2">
+            <div className="relative">
+              <Greeter size={80} className="right-5" />
+              {composer}
+            </div>
+            <h2 className="mt-8 px-4 text-sm text-muted">Or start with an example</h2>
+            <ul className="mt-1">
               {starters.map(({ icon, label, text }) => (
                 <li key={label}>
                   <button
                     type="button"
                     onClick={() => setDraft({ text })}
-                    className="flex min-h-11 items-center gap-2 rounded-md border border-line px-3.5 text-sm text-muted transition-colors hover:bg-hover hover:text-ink"
+                    className="flex min-h-11 w-full items-center gap-3 rounded-md px-4 py-2 text-left text-sm transition-colors hover:bg-hover"
                   >
-                    <Icon name={icon} size={16} />
-                    {label}
+                    <span className="text-accent"><Icon name={icon} /></span>
+                    <span className="shrink-0 font-medium sm:w-36">{label}</span>
+                    <span className="hidden min-w-0 truncate text-muted sm:block">{text}</span>
                   </button>
                 </li>
               ))}

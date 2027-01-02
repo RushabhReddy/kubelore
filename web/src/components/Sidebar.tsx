@@ -58,17 +58,17 @@ export function Sidebar({ view, version, userName, onNewChat, onDeleted }: Props
 
   return (
     <div className="flex h-full flex-col bg-side">
-      <header className="flex h-14 shrink-0 items-center gap-2 border-b border-line px-5">
+      <header className="flex h-14 shrink-0 items-center gap-2 px-4">
         <Mascot size={34} />
         <Wordmark height={16} />
       </header>
-      <nav aria-label="Main" className="px-2 pt-3">
-        <button type="button" onClick={onNewChat} className={`w-full ${item}`}>
-          <Icon name="plus" />
+      <nav aria-label="Main" className="px-2 pt-2">
+        <button type="button" onClick={onNewChat} className={`w-full font-medium ${item}`}>
+          <span className="text-accent"><Icon name="plus" /></span>
           New chat
         </button>
       </nav>
-      <search className="mt-4 px-3">
+      <search className="mt-2 px-2">
         <input
           type="search"
           maxLength={100}
@@ -98,7 +98,7 @@ export function Sidebar({ view, version, userName, onNewChat, onDeleted }: Props
                   href={`/c/${chat.id}`}
                   title={chat.title}
                   aria-current={open === chat.id ? "page" : undefined}
-                  className="flex min-h-11 min-w-0 flex-1 items-center pl-3 text-sm"
+                  className="flex min-h-11 min-w-0 flex-1 items-center px-3 text-sm"
                 >
                   <span className="truncate">{chat.title}</span>
                 </Link>
@@ -106,7 +106,7 @@ export function Sidebar({ view, version, userName, onNewChat, onDeleted }: Props
                   type="button"
                   aria-label={`Delete chat: ${chat.title}`}
                   onClick={() => setAsking(chat.id)}
-                  className="grid size-11 shrink-0 place-items-center text-muted hover:text-ink focus-visible:opacity-100 group-hover:opacity-100 [@media(hover:hover)]:opacity-0"
+                  className="grid size-11 shrink-0 place-items-center overflow-hidden text-muted hover:text-ink [@media(hover:hover)]:not-focus-visible:not-group-hover:w-0"
                 >
                   <Icon name="bin" size={16} />
                 </button>

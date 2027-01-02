@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import type { QuizQuestion } from "@/chat/types";
+import { Mascot } from "./Mascot";
 import { SourceLink } from "./Sources";
 
 type Props = { questions: QuizQuestion[]; canAsk: boolean; onAsk: (text: string) => void };
@@ -53,7 +54,12 @@ export function Quiz({ questions, canAsk, onAsk }: Props) {
         );
       })}
       <div role="status">
-        {finished && <p className="text-lg font-medium">You got {right} of {questions.length} right.</p>}
+        {finished && (
+          <div className="flex items-center gap-3">
+            {right === questions.length && <div className="celebrate"><Mascot size={44} /></div>}
+            <p className="text-lg font-medium">You got {right} of {questions.length} right.</p>
+          </div>
+        )}
       </div>
       {finished && canAsk && (
         <button type="button" onClick={() => onAsk("Give me another quiz on the same topic, with different questions")} className="min-h-11 rounded-md border border-line px-4 text-sm transition-colors hover:bg-hover">

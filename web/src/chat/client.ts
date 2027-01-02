@@ -1,4 +1,4 @@
-import type { ChatInfo, FinalAnswer, Marked, Practice, TaskDetails, Turn } from "./types";
+import type { ChatInfo, FinalAnswer, Turn } from "./types";
 
 const SIGNED_OUT = "You’ve been signed out. Reload the page to sign in again.";
 
@@ -55,7 +55,7 @@ export async function sendFeedback(answerId: string, score: 0 | 1 | null, commen
   if (!response.ok) throw new Error("Feedback failed");
 }
 
-/** For everything except chatting: saved chats and practice. */
+/** For everything except chatting: saved chats and the account. */
 async function call<T>(path: string, options?: RequestInit): Promise<T> {
   const response = await fetch(`/api/${path}`, options).catch(() => null);
   if (response?.status === 401) throw new Error(SIGNED_OUT);
@@ -68,8 +68,6 @@ async function call<T>(path: string, options?: RequestInit): Promise<T> {
 export async function signOut() {
   const response = await fetch("/auth/logout", { method: "POST" }).catch(() => null);
   if (!response?.ok) throw new Error("Couldn’t sign out. Please try again.");
-  // The next person on this computer shouldn't see unfinished answers
-  try { localStorage.clear(); } catch { /* Storage is turned off */ }
   window.location.assign("/");
 }
 
@@ -80,16 +78,6 @@ export async function deleteAccount() {
 
 export const listChats = (words: string) => call<ChatInfo[]>(`chats?words=${encodeURIComponent(words)}`);
 export const deleteChat = (id: string) => call<void>(`chats/${id}`, { method: "DELETE" });
-export const loadPractice = () => call<Practice>("practice");
-export const loadTask = (id: string) => call<TaskDetails>(`practice/${id}`);
-export const loadSolution = (id: string) => call<{ solution: string }>(`practice/${id}/solution`);
-export const markAnswer = (id: string, answer: string) =>
-  call<Marked>(`practice/${id}`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ answer }),
-  });
-
 export async function loadChat(id: string): Promise<Turn[]> {
   const turns = await call<{ question: string; result: FinalAnswer | null }[]>(`chats/${id}`);
   return turns.map(({ question, result }) => ({

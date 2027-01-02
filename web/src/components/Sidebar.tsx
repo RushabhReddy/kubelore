@@ -54,7 +54,6 @@ export function Sidebar({ view, version, userName, onNewChat, onDeleted }: Props
   }
 
   const open = view.name === "chat" ? view.id : null;
-  const practising = view.name === "practice" || view.name === "task";
 
   return (
     <div className="flex h-full flex-col bg-side">
@@ -67,10 +66,6 @@ export function Sidebar({ view, version, userName, onNewChat, onDeleted }: Props
           <Icon name="plus" />
           New chat
         </button>
-        <Link href="/practice" aria-current={practising ? "page" : undefined} className={`${item} ${practising ? current : ""}`}>
-          <Icon name="target" />
-          CKA practice
-        </Link>
       </nav>
       <search className="mt-4 px-3">
         <input

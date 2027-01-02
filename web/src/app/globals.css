@@ -116,7 +116,7 @@
   from { opacity: 0; }
 }
 
-/* Once, when a practice task is solved */
+/* Once, when every answer in a quiz is right */
 @keyframes flap {
   0%, 100% { transform: rotate(0); }
   50% { transform: rotate(38deg); }
@@ -159,11 +159,6 @@
   .looking, .reveal, .thinking-mascot, .celebrate, .celebrate .wing { animation: none; }
   .thinking-text { background: none; color: var(--muted); animation: none; }
 }
-
-.progress { appearance: none; display: block; width: 100%; height: 8px; border: 0; border-radius: 2px; overflow: hidden; background: var(--line); }
-.progress::-webkit-progress-bar { background: var(--line); }
-.progress::-webkit-progress-value { background: var(--accent); }
-.progress::-moz-progress-bar { background: var(--accent); }
 
 @keyframes slide-in {
   from { transform: translateX(-100%); }

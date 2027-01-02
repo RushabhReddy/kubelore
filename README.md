@@ -1,8 +1,8 @@
 # Kubelore
 
-An AI assistant for Kubernetes. Ask it to explain something, paste an error or a broken file, get YAML that's been checked, or practise with a quiz.
+An AI assistant for Kubernetes. Ask it to explain something, paste an error or a broken file, get YAML that's been checked, or test yourself with a quiz.
 
-Every answer is based on real sources and links to them:
+It looks things up in these sources, and links to the ones it used:
 
 | Source | Passages | Used for |
 |---|---|---|
@@ -13,22 +13,20 @@ Every answer is based on real sources and links to them:
 ## What's in it
 
 - **Chat** that explains, finds problems and writes checked YAML. Chats are saved, and you can search and delete them.
-- **CKA practice**: 23 original hands-on tasks, weighted like the exam. You write the YAML, and fixed rules mark it, not AI. Each
-  task has a tested solution, and Kubelore suggests what to practise next.
-- **Login** with GitHub, so everyone has their own chats, progress and daily limit. It's optional on your own computer.
+- **Login** with GitHub, so everyone has their own chats and daily limit. It's optional on your own computer.
 
 ## How it works
 
 ```
 Browser → web (Next.js) → api (FastAPI) → Postgres with pgvector
-                              ├→ Groq, or Gemini when Groq is busy
+                              ├→ Google Gemini, or Groq when its limit is reached
                               └→ kubeconform
 data (runs once) → fills Postgres
 ```
 
-1. A small model works out what you need: an explanation, a fix, a file or a quiz.
-2. The API searches by meaning and by exact words, and combines the results.
-3. A larger model answers from what was found, and numbers its sources.
+1. A small model works out what you need: an explanation, a fix, a file, a quiz, advice about exams, or just a chat.
+2. The API searches by meaning and by exact words, combines the results, and drops what isn't about the question.
+3. A larger model answers the question, checks the details against what was found, and numbers the sources it used.
 4. YAML is checked against the official Kubernetes schemas. If there's a mistake, the model gets one chance to correct it. You always see the result of the check.
 
 The check covers the structure of a file. It can't tell if an image exists, or if a file suits your cluster.
@@ -42,16 +40,15 @@ Tested on recordings of failing Pods that aren't in its data. A second AI compar
 | Common failures | 27 of 29 |
 | Misleading failures, such as a healthy database next to a broken setting | 11 of 15 |
 
-The harder exam was answered entirely by the small backup model, because the main one had reached its free limit. An
-earlier version, before the latest changes, scored 12. The exam of common failures hasn't been repeated since then, and its
-grading was sometimes generous. Most misses were right in general but lacked a detail; one named a wrong port. The test is
-in [`api/evals/failures.py`](api/evals/failures.py).
+**These scores are from an older version**, and will be measured again. Since then, a stronger model answers first, and
+search results that don't fit the question are ignored. The grading was sometimes generous. The test is in
+[`api/evals/failures.py`](api/evals/failures.py).
 
-It's a study and troubleshooting helper, not an authority. Explanations and quizzes are only spot-checked by hand, and the
-small backup model sometimes leaves out steps. Check a command before you use it on a cluster that matters. For the
-exam, practise on a real cluster too.
+It's a study and troubleshooting helper, not an authority. Explanations and quizzes are only spot-checked by hand. Check a
+command before you use it on a cluster that matters. For an exam, practise on a real cluster too.
 
-Groq's free plan allows about 100 questions a day. After that the backup model answers.
+The free plans of Google and Groq limit how many questions can be answered each day. When one model's limit is reached,
+the next one takes over, and the last one is the weakest.
 
 ## Run it
 
@@ -83,7 +80,8 @@ Click your name in the menu if you want to delete your account with everything s
 
 ## Privacy
 
-Messages are sent to Groq or Google to be answered, and kept in your own database. Likely passwords, tokens, keys and the
+Messages are sent to Google or Groq to be answered, and kept in your own database. On its free plan, Google may use them to
+improve its products, and people may read them, so don't paste anything confidential. Likely passwords, tokens, keys and the
 values in `Secret` files are replaced with `HIDDEN` first. This uses fixed rules, so it can miss some: check before you paste.
 
 ## Tests
@@ -92,12 +90,6 @@ values in `Secret` files are replaced with `HIDDEN` first. This uses fixed rules
 cd api && uv run --group test pytest
 cd data && uv run --group test --group build pytest
 cd web && npm ci && npm run typecheck && npm test
-```
-
-With the app running, this checks every practice task with the real validator:
-
-```bash
-docker compose exec -T api python - < api/evals/practice.py
 ```
 
 ## Pipeline

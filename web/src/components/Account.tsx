@@ -53,7 +53,7 @@ export function Account({ name }: { name: string }) {
           <h2 id={title} className="text-lg font-semibold">{asking ? "Delete your account?" : "Your account"}</h2>
           <p className="mt-2 text-sm break-words text-muted">
             {asking
-              ? "All your chats, feedback and practice answers will be deleted for good. Your GitHub account isn’t affected."
+              ? "All your chats and feedback will be deleted for good. Your GitHub account isn’t affected."
               : <>Signed in with GitHub as <span className="font-medium text-ink">{name}</span>.</>}
           </p>
           {error && <p role="alert" className="mt-4 text-sm text-danger">{error}</p>}

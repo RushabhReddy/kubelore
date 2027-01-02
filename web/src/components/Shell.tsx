@@ -7,8 +7,6 @@ import { Chat } from "./Chat";
 import { Icon } from "./Icon";
 import { Mascot } from "./Mascot";
 import { Message } from "./Message";
-import { PracticeHome } from "./PracticeHome";
-import { PracticeTask } from "./PracticeTask";
 import { Sidebar } from "./Sidebar";
 
 const round = "grid size-11 place-items-center rounded-md text-muted transition-colors hover:bg-hover hover:text-ink";
@@ -21,13 +19,11 @@ export function Shell({ userName }: { userName?: string }) {
   const menu = useRef<HTMLDialogElement>(null);
   const [chatKey, setChatKey] = useState(0);
   const [version, setVersion] = useState(0);
-  const [first, setFirst] = useState("");
 
   useEffect(() => menu.current?.close(), [path]);
 
-  function newChat(question = "") {
+  function newChat() {
     menu.current?.close();
-    setFirst(question);
     setChatKey((key) => key + 1); // Starts empty, even if this already is a new chat
     router.push("/");
   }
@@ -73,9 +69,7 @@ export function Shell({ userName }: { userName?: string }) {
           <Chat
             key={chatKey}
             id={view.id}
-            first={first}
             onStart={(id) => {
-              setFirst("");
               // Not router.push, which would load the page again
               window.history.pushState(null, "", `/c/${id}`);
             }}
@@ -83,8 +77,6 @@ export function Shell({ userName }: { userName?: string }) {
             onNewChat={() => newChat()}
           />
         )}
-        {view.name === "practice" && <PracticeHome />}
-        {view.name === "task" && <PracticeTask key={view.id} id={view.id} onAsk={newChat} />}
         {view.name === "missing" && <Message text="This page doesn’t exist." />}
       </div>
     </div>

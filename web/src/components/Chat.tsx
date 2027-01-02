@@ -20,14 +20,12 @@ const starters = [
 type Props = {
   /** The chat in the address, or null for a new one. */
   id: string | null;
-  /** A question to ask right away. */
-  first: string;
   onStart: (id: string) => void;
   onSaved: () => void;
   onNewChat: () => void;
 };
 
-export function Chat({ id: chatId, first, onStart, onSaved, onNewChat }: Props) {
+export function Chat({ id: chatId, onStart, onSaved, onNewChat }: Props) {
   const [turns, setTurns] = useState<Turn[]>([]);
   const [failed, setFailed] = useState("");
   const [draft, setDraft] = useState({ text: "" });
@@ -57,10 +55,6 @@ export function Chat({ id: chatId, first, onStart, onSaved, onNewChat }: Props) 
       if (threadId.current === chatId) threadId.current = "";
     };
   }, [chatId]);
-
-  useEffect(() => {
-    if (first && !threadId.current) ask(first);
-  }, []);
 
   useEffect(() => {
     // Put the new question at the top so its answer reads downward from there.

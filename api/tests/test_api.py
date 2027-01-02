@@ -53,21 +53,11 @@ def test_chats(monkeypatch):
     assert client.delete("/chats/other").status_code == 404
 
 
-def test_practice_shows_the_solution_only_when_asked(monkeypatch):
-    monkeypatch.setattr(api.db, "last_attempt", lambda *_: None)
-    assert "solution" not in client.get("/practice/role").json()
-    assert "kind: Role" in client.get("/practice/role/solution").json()["solution"]
-    assert client.get("/practice/unknown").status_code == 404
-    assert client.post("/practice/role", json={"answer": "a" * 6001}).status_code == 422
-
-
-def test_odd_answers_still_get_a_reply(monkeypatch):
-    saved = []
-    monkeypatch.setattr(api.db, "save_attempt", lambda *attempt: saved.append(attempt))
-    monkeypatch.setattr(api.db, "progress", lambda _: {})
-    for answer in ("[" * 5900, "a\0b"):
-        assert client.post("/practice/role", json={"answer": answer}).json()["passed"] is False
-    assert saved[1][1] == "ab"  # Postgres can't store the character in between
+def test_characters_postgres_cannot_store_are_left_out(monkeypatch):
+    asked = []
+    monkeypatch.setattr(api, "respond", lambda question, *_: asked.append(question) or iter(()))
+    client.post("/chat", json={"question": "a\0b", "thread_id": "t"})
+    assert asked == ["ab"]
 
 
 def test_secrets_in_feedback_are_hidden(monkeypatch):
@@ -78,14 +68,14 @@ def test_secrets_in_feedback_are_hidden(monkeypatch):
 
 
 def test_half_an_emoji_is_refused():
-    response = client.post("/practice/role", content=b'{"answer": "\\ud83d"}', headers={"Content-Type": "application/json"})
+    response = client.post("/chat", content=b'{"question": "\\ud83d", "thread_id": "t"}', headers={"Content-Type": "application/json"})
     assert response.status_code == 422
 
 
 @pytest.mark.parametrize("owner", [None, "", "github:", "github:1 OR 1", "someone"])
 def test_requests_need_an_owner(owner):
     visitor = TestClient(api.app, headers={"X-Owner": owner} if owner is not None else {})
-    for path in ("/chats", "/chats/mine", "/practice", "/practice/role"):
+    for path in ("/chats", "/chats/mine"):
         assert visitor.get(path).status_code == 422
     assert visitor.post("/chat", json={"question": "hi", "thread_id": "t"}).status_code == 422
     assert visitor.post("/feedback", json={"answer_id": str(uuid4()), "score": 1}).status_code == 422

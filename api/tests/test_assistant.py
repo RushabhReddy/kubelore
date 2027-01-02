@@ -13,7 +13,7 @@ INVALID = {"status": "invalid", "problems": ["replicas: wrong type"]}
 @pytest.fixture
 def run(monkeypatch):
     """Runs a question with a stand-in database, and the AI's replies given in order."""
-    def start(replies, checks=(), question="question"):
+    def start(replies, checks=(), question="question", earlier=()):
         replies, checks, seen = iter(replies), iter(checks), {"prompts": []}
 
         def ask(model, messages, **options):
@@ -25,7 +25,7 @@ def run(monkeypatch):
 
         monkeypatch.setattr(assistant, "ask", ask)
         monkeypatch.setattr(assistant, "check", lambda text: next(checks))
-        monkeypatch.setattr(assistant.db, "history", lambda thread: [])
+        monkeypatch.setattr(assistant.db, "history", lambda thread: list(earlier))
         monkeypatch.setattr(assistant.db, "search", lambda text, limits: seen.update(limits=limits) or DOCS)
         monkeypatch.setattr(assistant.db, "start", lambda thread, question, owner: seen.update(started=question))
         monkeypatch.setattr(assistant.db, "save", lambda thread, answer, result: seen.update(saved=result) or "id")
@@ -47,46 +47,59 @@ def test_other_number_styles_are_understood():
 
 
 def test_pages_are_only_called_sources_if_the_answer_uses_them(run):
-    last, _ = run([Plan(kind="concept", reply="", search="x"), "No numbers here."])
+    last, _ = run([Plan(kind="concept", search="x"), "No numbers here."])
     assert last["sources"] == []
     assert len(last["related"]) == 3
 
 
-def test_other_subjects_are_not_searched(run):
-    last, seen = run([Plan(kind="other", reply="Hi!", search="")])
-    assert last["answer"] == "Hi!"
-    assert seen["saved"]["answer"] == "Hi!"
+@pytest.mark.parametrize("kind", ["chat", "career"])
+def test_small_talk_and_exam_questions_are_answered_without_a_search(run, kind):
+    last, seen = run([Plan(kind=kind, search=""), "Hi!"])
+    assert last["answer"] == seen["saved"]["answer"] == "Hi!"
+    assert "limits" not in seen
+
+
+def test_small_talk_sees_the_conversation(run):
+    earlier = [{"role": "user", "content": "My cat is called Pod"}, {"role": "assistant", "content": "Nice!"}]
+    _, seen = run([Plan(kind="chat", search=""), "Pod."], earlier=earlier)
+    assert "My cat is called Pod" in str(seen["prompts"][1])
+
+
+def test_an_answer_works_without_sources(run):
+    last, seen = run([Plan(kind="concept", search=""), "A text format."])
+    assert last["answer"] == "A text format."
+    assert last["sources"] == last["related"] == []
     assert "limits" not in seen
 
 
 def test_problems_are_looked_up_in_every_source(run):
-    last, seen = run([Plan(kind="problem", reply="", search="crash"), "Because of memory [1]."])
+    last, seen = run([Plan(kind="problem", search="crash"), "Because of memory [1]."])
     assert set(seen["limits"]) == {"docs", "stackoverflow", "failure"}
     assert last["sources"][0]["url"] == "https://x/1"
 
 
 def test_secrets_are_neither_saved_nor_sent(run):
-    _, seen = run([Plan(kind="problem", reply="", search="x"), "Fix it."], question="Login fails with DB_PASSWORD=hunter2")
+    _, seen = run([Plan(kind="problem", search="x"), "Fix it."], question="Login fails with DB_PASSWORD=hunter2")
     assert "hunter2" not in str(seen)
     assert seen["started"] == "Login fails with DB_PASSWORD=HIDDEN"
 
 
 def test_invalid_yaml_is_corrected(run):
-    last, _ = run([Plan(kind="yaml", reply="", search="x"), "```yaml\nbad\n```", "```yaml\ngood\n```"], [INVALID, VALID])
+    last, _ = run([Plan(kind="yaml", search="x"), "```yaml\nbad\n```", "```yaml\ngood\n```"], [INVALID, VALID])
     assert "good" in last["answer"]
     assert last["checks"] == [VALID]
 
 
 @pytest.mark.parametrize("second", ["No file this time", NoAnswer()])
 def test_a_failed_correction_shows_the_first_answer_with_its_problem(run, second):
-    last, _ = run([Plan(kind="yaml", reply="", search="x"), "```yaml\nbad\n```", second], [INVALID])
+    last, _ = run([Plan(kind="yaml", search="x"), "```yaml\nbad\n```", second], [INVALID])
     assert "bad" in last["answer"]
     assert last["checks"] == [INVALID]
 
 
 def test_pasted_yaml_is_checked_before_answering(run):
     question = "Why doesn't this work?\napiVersion: v1\nkind: Pod"
-    _, seen = run([Plan(kind="problem", reply="", search="x"), "Fix it."], [INVALID], question)
+    _, seen = run([Plan(kind="problem", search="x"), "Fix it."], [INVALID], question)
     assert "replicas: wrong type" in seen["prompts"][1][-1]["content"]
     assert seen["started"] == question
 
@@ -95,6 +108,6 @@ def test_broken_quiz_questions_are_left_out(run):
     good = QuizQuestion(question="q", options=["a", "b", "c", "d"], answer=2, explanation="e", source=1)
     broken = [good.model_copy(update=change) for change in
               ({"options": ["a", "b"]}, {"options": ["a", "a", "b", "c"]}, {"answer": 4}, {"source": 0})]
-    last, _ = run([Plan(kind="quiz", reply="", search="pods"), Quiz(questions=[good, *broken])])
+    last, _ = run([Plan(kind="quiz", search="pods"), Quiz(questions=[good, *broken])])
     assert len(last["quiz"]) == 1
     assert last["quiz"][0]["source"]["url"] == "https://x/1"

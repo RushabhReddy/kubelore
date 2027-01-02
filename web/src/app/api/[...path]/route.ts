@@ -6,7 +6,7 @@ export const dynamic = "force-dynamic";
 
 const allow = createLimiter({ perMinute: 120, perDay: 5000, totalPerDay: 50000 });
 // Only these reach the API. Chatting and feedback have their own files, with lower limits.
-const known = /^(account|chats(\/[A-Za-z0-9-]{1,64})?|practice(\/[a-z0-9-]{1,64}(\/solution)?)?)$/;
+const known = /^(account|chats(\/[A-Za-z0-9-]{1,64})?)$/;
 
 async function forward(request: Request, { params }: { params: Promise<{ path: string[] }> }) {
   const path = (await params).path.join("/");

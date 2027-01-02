@@ -1,7 +1,8 @@
-"""Answers one question: plan, search the docs, answer, check the YAML."""
+"""Answers one question: plan, search, answer, check the YAML."""
 
 import logging
 import re
+from datetime import date
 from typing import Literal
 
 from pydantic import BaseModel
@@ -26,8 +27,7 @@ PASSAGES = {
 
 
 class Plan(BaseModel):
-    kind: Literal["concept", "problem", "yaml", "quiz", "other"]
-    reply: str
+    kind: Literal["chat", "career", "concept", "problem", "yaml", "quiz"]
     search: str
 
 
@@ -81,7 +81,7 @@ def numbered(passages: list[dict]) -> str:
 def make_quiz(messages: list[dict], docs: list[dict]) -> list[dict]:
     """Models sometimes write a broken question, so those are left out."""
     prompt = prompts.QUIZ.format(version=VERSION, sources=numbered(docs))
-    quiz = ask(config.ANSWER_MODEL, [{"role": "system", "content": prompt}, *messages], result=Quiz)
+    quiz = ask(config.ANSWER_MODELS, [{"role": "system", "content": prompt}, *messages], result=Quiz)
     questions = [
         {**q.model_dump(exclude={"source"}), "source": describe(docs[q.source - 1])}
         for q in quiz.questions
@@ -90,6 +90,10 @@ def make_quiz(messages: list[dict], docs: list[dict]) -> list[dict]:
     if not questions:
         raise NoAnswer
     return questions
+
+
+def today() -> str:
+    return f"{date.today():%d %B %Y}"
 
 
 def problems_in(checks: list[dict]) -> list[str]:
@@ -107,16 +111,20 @@ def respond(question: str, thread_id: str, owner: str):
     db.start(thread_id, question, owner)
     yield {"type": "step", "text": "Reading your question"}
 
-    plan = ask(config.PLAN_MODEL, [{"role": "system", "content": prompts.PLAN}, *messages], result=Plan, max_tokens=1000)
-    if plan.kind == "other":
-        reply = plan.reply or "I can help with Kubernetes: ideas, problems and YAML files. What are you working on?"
+    plan = ask(config.QUICK_MODELS, [{"role": "system", "content": prompts.PLAN}, *messages], result=Plan, max_tokens=1000)
+    if plan.kind in ("chat", "career"):
+        # Nothing to search for. Small talk doesn't need the larger models, which have daily limits.
+        models, prompt = {"chat": (config.QUICK_MODELS, prompts.CHAT), "career": (config.ANSWER_MODELS, prompts.CAREER)}[plan.kind]
+        reply = ask(models, [{"role": "system", "content": prompt.format(version=VERSION, today=today())}, *messages])
         yield final(thread_id, reply, reply)
         return
 
     limits = PASSAGES[plan.kind]
     names = {"docs": "the Kubernetes docs", "stackoverflow": "Stack Overflow", "failure": "failing Pods"}
-    yield {"type": "step", "text": "Searching " + ", ".join(names[source] for source in limits)}
-    docs = db.search(plan.search or question[:500], limits)
+    docs = []
+    if plan.search or plan.kind == "quiz":
+        yield {"type": "step", "text": "Searching " + ", ".join(names[source] for source in limits)}
+        docs = db.search(plan.search or question[:500], limits)
 
     if plan.kind == "quiz":
         yield {"type": "step", "text": "Writing your quiz"}
@@ -137,8 +145,9 @@ def respond(question: str, thread_id: str, owner: str):
     yield {"type": "step", "text": "Writing the answer"}
     messages[-1] = {"role": "user", "content": messages[-1]["content"]
                     + prompts.REMINDER.format(kind=prompts.REMINDERS[plan.kind])}
-    messages.insert(0, {"role": "system", "content": prompts.ANSWER.format(version=VERSION, sources=numbered(docs))})
-    answer = ask(config.ANSWER_MODEL, messages)
+    sources = numbered(docs) or "Nothing was found that fits. Use what you know, without numbers."
+    messages.insert(0, {"role": "system", "content": prompts.ANSWER.format(version=VERSION, today=today(), sources=sources)})
+    answer = ask(config.ANSWER_MODELS, messages, effort="medium")
 
     if yaml_blocks(answer):
         yield {"type": "step", "text": "Checking the YAML"}
@@ -147,7 +156,7 @@ def respond(question: str, thread_id: str, owner: str):
         yield {"type": "step", "text": "Fixing a mistake I found"}
         request = prompts.REPAIR.format(version=VERSION, problems="\n".join(problems_in(checks)))
         try:
-            second = ask(config.ANSWER_MODEL, [
+            second = ask(config.ANSWER_MODELS, [
                 *messages, {"role": "assistant", "content": answer}, {"role": "user", "content": request}])
             rechecked = [check(block) for block in yaml_blocks(second)]
             if rechecked and len(problems_in(rechecked)) < len(problems_in(checks)):

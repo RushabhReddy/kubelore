@@ -4,12 +4,12 @@ from contextlib import asynccontextmanager
 from typing import Annotated, Literal
 from uuid import UUID
 
-from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request, Response
+from fastapi import FastAPI, Header, HTTPException, Query, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import StreamingResponse
 from pydantic import AfterValidator, BaseModel, Field
 
-from kubelore import db, practice
+from kubelore import db
 from kubelore.assistant import respond
 from kubelore.embeddings import model
 from kubelore.secrets import hide_secrets
@@ -114,39 +114,3 @@ def delete_chat(chat_id: str, owner: Owner):
 def delete_account(owner: Owner):
     """An account is only what someone saved here, so nothing is left of it after this."""
     db.delete_everything(owner)
-
-
-class Attempt(BaseModel):
-    answer: Text = Field(min_length=1, max_length=6000)
-
-
-def find_task(task_id: str) -> dict:
-    if task_id not in practice.TASKS:
-        raise HTTPException(404)
-    return practice.TASKS[task_id]
-
-
-Task = Annotated[dict, Depends(find_task)]
-
-
-@app.get("/practice")
-def practice_overview(owner: Owner):
-    return practice.overview(db.progress(owner))
-
-
-@app.get("/practice/{task_id}")
-def read_task(task: Task, owner: Owner):
-    shown = {key: task.get(key, "") for key in ("id", "domain", "title", "minutes", "docs", "task", "starter")}
-    return {**shown, "answer": db.last_attempt(task["id"], owner)}
-
-
-@app.post("/practice/{task_id}")
-def mark_task(task: Task, body: Attempt, owner: Owner):
-    result = practice.mark(task, body.answer)
-    db.save_attempt(task["id"], body.answer, result["passed"], owner)
-    return {**result, "next": practice.overview(db.progress(owner))["next"]}
-
-
-@app.get("/practice/{task_id}/solution")
-def read_solution(task: Task, _: Owner):
-    return {"solution": task["solution"]}

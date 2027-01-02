@@ -38,15 +38,6 @@ INSERT INTO chats (id, owner, title, updated_at)
 SELECT DISTINCT ON (thread_id) thread_id, 'local', left(split_part(content, E'\\n', 1), 80), created_at
 FROM messages WHERE role = 'user' AND NOT EXISTS (SELECT FROM chats WHERE id = thread_id)
 ORDER BY thread_id, position;
-CREATE TABLE IF NOT EXISTS attempts (
-    id bigint PRIMARY KEY GENERATED ALWAYS AS IDENTITY,
-    owner text NOT NULL,
-    task_id text NOT NULL,
-    answer text NOT NULL,
-    passed boolean NOT NULL,
-    created_at timestamptz NOT NULL DEFAULT now()
-);
-CREATE INDEX IF NOT EXISTS attempts_task ON attempts (owner, task_id, id);
 """
 
 # Finds passages by meaning and by exact words, then combines both rankings.
@@ -68,8 +59,12 @@ SELECT source, title, heading, author, url, content
 FROM passages
 JOIN (SELECT id, sum(1.0 / (60 + rank)) AS score
       FROM (SELECT * FROM meaning UNION ALL SELECT * FROM exact) AS ranked GROUP BY id) AS scores USING (id)
+WHERE embedding <=> %(vector)s::halfvec < %(too_different)s
 ORDER BY score DESC LIMIT %(limit)s
 """
+# How different a passage's meaning can be before it's no longer about the question. Measured: useful passages are mostly
+# below 0.28, and questions about something else find nothing below 0.34.
+TOO_DIFFERENT = 0.32
 SOURCES = ("docs", "stackoverflow", "failure")
 
 
@@ -93,7 +88,7 @@ def is_ready() -> bool:
 
 def search(text: str, limits: dict[str, int]) -> list[dict]:
     """Searches each source on its own, so that the docs always get a place."""
-    values = {"text": text, "vector": json.dumps(embed_question(text))}
+    values = {"text": text, "vector": json.dumps(embed_question(text)), "too_different": TOO_DIFFERENT}
     with pool.connection() as connection:
         return [
             passage
@@ -176,27 +171,6 @@ def delete_everything(owner: str):
     with pool.connection() as connection:
         connection.execute("DELETE FROM messages WHERE thread_id IN (SELECT id FROM chats WHERE owner = %s)", (owner,))
         connection.execute("DELETE FROM chats WHERE owner = %s", (owner,))
-        connection.execute("DELETE FROM attempts WHERE owner = %s", (owner,))
-
-
-def progress(owner: str) -> dict[str, bool]:
-    with pool.connection() as connection:
-        rows = connection.execute("SELECT task_id, bool_or(passed) AS solved FROM attempts WHERE owner = %s "
-                                  "GROUP BY task_id", (owner,)).fetchall()
-    return {row["task_id"]: row["solved"] for row in rows}
-
-
-def last_attempt(task_id: str, owner: str) -> str | None:
-    with pool.connection() as connection:
-        row = connection.execute("SELECT answer FROM attempts WHERE owner = %s AND task_id = %s "
-                                 "ORDER BY id DESC LIMIT 1", (owner, task_id)).fetchone()
-    return row["answer"] if row else None
-
-
-def save_attempt(task_id: str, answer: str, passed: bool, owner: str):
-    with pool.connection() as connection:
-        connection.execute("INSERT INTO attempts (owner, task_id, answer, passed) VALUES (%s, %s, %s, %s)",
-                           (owner, task_id, answer, passed))
 
 
 def rate(answer_id: str, score: int | None, comment: str, owner: str) -> bool:

@@ -12,7 +12,7 @@ export function SignIn() {
         <Mascot size={56} />
         <h1 className="mt-5 text-2xl font-medium tracking-tight">Sign in to Kubelore</h1>
         <p className="mt-2 text-muted">
-          Ask about Kubernetes, find out what’s wrong, and practise for the CKA. Your chats and progress are saved to your account.
+          Ask about Kubernetes, find out what’s wrong, and get YAML that’s been checked. Your chats are saved to your account.
         </p>
         {failed && <p role="alert" className="mt-5 text-sm text-danger">Signing in didn’t work. Please try again.</p>}
         {/* Not a Link, which could load it before anyone clicks */}

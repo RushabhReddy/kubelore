@@ -46,7 +46,7 @@ def main(exam: str, results: str, every: str = "1"):
         cause = json.loads(row["completion"])["root_cause"]
         try:
             answer = list(respond(f"Why is this Pod failing?\n\n{bundle[:7000]}", f"eval-{time.time()}", "eval"))[-1]["answer"]
-            grade = ask(config.PLAN_MODEL, [{"role": "system", "content": JUDGE.format(cause=cause)},
+            grade = ask(config.QUICK_MODELS, [{"role": "system", "content": JUDGE.format(cause=cause)},
                                             {"role": "user", "content": answer}], result=Grade, max_tokens=1000)
         except NoAnswer:
             print("SKIP", name, flush=True)

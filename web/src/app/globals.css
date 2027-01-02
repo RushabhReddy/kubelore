@@ -30,7 +30,7 @@
   --surface: #1c1d24;
   --hover: #282a33;
   --selected: #322e52;
-  --line: #30323d;
+  --line: #3a3c49;
   --field: #747787;
   --ink: #ececf1;
   --muted: #a5a7b5;
@@ -47,15 +47,15 @@
 @media (prefers-color-scheme: dark) {
   :root {
     color-scheme: dark;
-    --bg: #131419;
-    --side: #191a20;
-    --surface: #1c1d24;
-    --hover: #282a33;
-    --selected: #322e52;
-    --line: #30323d;
-    --field: #747787;
+    --bg: #121318;
+    --side: #1a1b22;
+    --surface: #272933;
+    --hover: #323541;
+    --selected: #433b78;
+    --line: #434655;
+    --field: #8a8da0;
     --ink: #ececf1;
-    --muted: #a5a7b5;
+    --muted: #b3b5c3;
     --accent: #b3a8ff;
     --on-accent: #17123d;
     --mascot: #9d8cf7;

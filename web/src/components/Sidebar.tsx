@@ -24,9 +24,31 @@ type Props = {
   onDeleted: (id: string) => void;
 };
 
+/** With the words that were searched for marked, or a note when they're only in the messages. */
+function Title({ text, found }: { text: string; found: string }) {
+  const at = found ? text.toLowerCase().indexOf(found.toLowerCase()) : -1;
+  if (!found) return <span className="truncate">{text}</span>;
+  if (at === -1)
+    return (
+      <span className="min-w-0 py-1.5">
+        <span className="block truncate">{text}</span>
+        <span className="block text-xs font-normal text-muted">Found in the messages</span>
+      </span>
+    );
+  return (
+    <span className="truncate">
+      {text.slice(0, at)}
+      <mark className="rounded-xs bg-accent/25 text-ink">{text.slice(at, at + found.length)}</mark>
+      {text.slice(at + found.length)}
+    </span>
+  );
+}
+
 export function Sidebar({ view, version, userName, onNewChat, onDeleted }: Props) {
   const [chats, setChats] = useState<ChatInfo[] | null>(null);
   const [words, setWords] = useState("");
+  /** The words that the chats on the screen were found with. */
+  const [found, setFound] = useState("");
   const [asking, setAsking] = useState("");
   const [error, setError] = useState("");
 
@@ -34,7 +56,7 @@ export function Sidebar({ view, version, userName, onNewChat, onDeleted }: Props
     let current = true;
     const timer = setTimeout(() => {
       listChats(words).then(
-        (found) => current && (setChats(found), setError("")),
+        (list) => current && (setChats(list), setFound(words.trim()), setError("")),
         (problem: Error) => current && setError(problem.message),
       );
     }, words ? 250 : 0);
@@ -57,22 +79,25 @@ export function Sidebar({ view, version, userName, onNewChat, onDeleted }: Props
 
   const open = view.name === "chat" ? view.id : null;
 
+  const count = chats?.length ?? 0;
+  const groups = !found ? groupByDay(chats ?? []) : count ? [{ name: count === 1 ? "1 chat found" : `${count} chats found`, chats: chats ?? [] }] : [];
+
   return (
     <div className="flex h-full flex-col bg-side">
       <header className="flex h-14 shrink-0 items-center gap-2 px-4">
         <Mascot size={34} />
         <Wordmark height={16} />
       </header>
-      <div className="space-y-1 px-2 pt-2 pb-3">
+      <div className="space-y-2 px-2 pt-2 pb-3">
         <button
           type="button"
           onClick={onNewChat}
-          className="flex min-h-11 w-full items-center gap-2.5 rounded-lg border border-line bg-surface px-3 text-sm font-medium shadow-xs transition-colors hover:bg-hover"
+          className="flex min-h-11 w-full items-center gap-2.5 rounded-lg border border-line bg-surface px-3 text-sm font-medium shadow-xs transition-colors hover:bg-hover dark:border-accent/40 dark:bg-accent/15 dark:hover:bg-accent/25"
         >
           <span className="text-accent"><Icon name="plus" /></span>
           New chat
         </button>
-        <search className={`flex items-center gap-2.5 rounded-lg border border-transparent px-3 text-muted transition-colors focus-within:border-accent focus-within:bg-surface hover:not-focus-within:bg-hover ${row}`}>
+        <search className={`flex items-center gap-2.5 rounded-lg border border-transparent px-3 text-muted transition-colors focus-within:border-accent focus-within:bg-surface hover:not-focus-within:bg-hover dark:bg-surface dark:not-focus-within:border-line ${row}`}>
           <Icon name="search" />
           <input
             type="search"
@@ -88,9 +113,9 @@ export function Sidebar({ view, version, userName, onNewChat, onDeleted }: Props
       <nav aria-label="Chats" className="min-h-0 flex-1 overflow-y-auto border-t border-line px-2 pb-4">
         {error && <p role="alert" className="px-3 pt-4 text-sm text-danger">{error}</p>}
         {chats?.length === 0 && !error && (
-          <p className="px-3 pt-4 text-sm text-muted">{words ? "No chats found." : "Your chats will appear here."}</p>
+          <p className="px-3 pt-4 text-sm break-words text-muted">{found ? `No chats with “${found}”.` : "Your chats will appear here."}</p>
         )}
-        {groupByDay(chats ?? []).map((group) => (
+        {groups.map((group) => (
           <section key={group.name} aria-label={group.name}>
             <h2 className="px-3 pt-4 pb-1.5 text-xs font-medium text-muted">{group.name}</h2>
             <ul>
@@ -109,7 +134,7 @@ export function Sidebar({ view, version, userName, onNewChat, onDeleted }: Props
                       aria-current={open === chat.id ? "page" : undefined}
                       className={`flex min-w-0 flex-1 items-center rounded-lg px-3 text-sm ${row}`}
                     >
-                      <span className="truncate">{chat.title}</span>
+                      <Title text={chat.title} found={found} />
                     </Link>
                     <button
                       type="button"

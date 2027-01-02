@@ -49,21 +49,28 @@ export function Mascot({ size, searching = false, hands = false }: Props) {
         <Gills small={small} />
       </g>
       <path d="M32 20C19 20 8 27 8 39c0 4 1.5 7.5 4 10 4 4.5 11 7 20 7s16-2.5 20-7c2.5-2.5 4-6 4-10 0-12-11-19-24-19z" fill="var(--mascot)" />
-      {!small && (
-        <g fill="var(--mascot-gills)" opacity={0.5}>
-          <ellipse cx="17" cy="45.5" rx="3.2" ry="1.9" />
-          <ellipse cx="47" cy="45.5" rx="3.2" ry="1.9" />
+      {/* The whole face turns, and the eyes a bit further. Eyes that move alone seem to come off. */}
+      <g className={searching ? "looking" : undefined}>
+        <g className="face">
+          {!small && (
+            <g fill="var(--mascot-gills)" opacity={0.5}>
+              <ellipse cx="17" cy="45.5" rx="3.2" ry="1.9" />
+              <ellipse cx="47" cy="45.5" rx="3.2" ry="1.9" />
+            </g>
+          )}
+          <path d="M26 43.5c3.5 3.2 8.5 3.2 12 0" fill="none" stroke="var(--mascot-ink)" strokeWidth={small ? 3 : 2.4} strokeLinecap="round" />
         </g>
-      )}
-      <g className="mascot-eyes">
-        <g className={searching ? "looking" : "pupils"}>
-          <circle cx="19" cy="38" r={eye} fill="var(--mascot-ink)" />
-          <circle cx="45" cy="38" r={eye} fill="var(--mascot-ink)" />
-          <circle cx="20.4" cy="36.6" r="1.3" fill="#fff" />
-          <circle cx="46.4" cy="36.6" r="1.3" fill="#fff" />
+        <g className="eyes">
+          <g className="lids">
+            <circle cx="19" cy="38" r={eye} fill="var(--mascot-ink)" />
+            <circle cx="45" cy="38" r={eye} fill="var(--mascot-ink)" />
+            <g className="glint" fill="#fff">
+              <circle cx="20.4" cy="36.6" r="1.3" />
+              <circle cx="46.4" cy="36.6" r="1.3" />
+            </g>
+          </g>
         </g>
       </g>
-      <path d="M26 43.5c3.5 3.2 8.5 3.2 12 0" fill="none" stroke="var(--mascot-ink)" strokeWidth={small ? 3 : 2.4} strokeLinecap="round" />
       {hands && (
         <g fill="var(--mascot-hands)">
           <path d="M12 58c0-7 10-7 10 0 0 4-1.5 5-2.5 5s-1.3-1-2.5-1-1.5 1-2.5 1-2.5-1-2.5-5z" />

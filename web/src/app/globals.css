@@ -123,7 +123,13 @@
   30%, 50% { transform: translateX(-2.5px); }
   65%, 85% { transform: translateX(2.5px); }
 }
-.looking { animation: look 2.4s ease-in-out infinite; }
+@keyframes look-face {
+  0%, 15%, 100% { transform: translateX(0); }
+  30%, 50% { transform: translateX(-1.5px); }
+  65%, 85% { transform: translateX(1.5px); }
+}
+.looking .eyes { animation: look 2.4s ease-in-out infinite; }
+.looking .face { animation: look-face 2.4s ease-in-out infinite; }
 
 @keyframes reveal {
   from { opacity: 0; }
@@ -143,16 +149,29 @@
 
 /* The axolotl on a box: it looks at the mouse, blinks, and spreads its gills when the sign-in button is pointed at */
 @keyframes blink {
-  0%, 95%, 100% { transform: scaleY(1); }
-  97.5% { transform: scaleY(0.08); }
+  0%, 95.5%, 100% { transform: scaleY(1); }
+  97.2%, 98% { transform: scaleY(0.2); }
+}
+@keyframes blink-glint {
+  0%, 96%, 99.5%, 100% { opacity: 1; }
+  96.5%, 99% { opacity: 0; }
 }
 @keyframes shake-head {
   0%, 100% { transform: rotate(0); }
   20%, 60% { transform: rotate(-7deg); }
   40%, 80% { transform: rotate(7deg); }
 }
-.greeter .pupils { transform: translate(var(--look-x, 0), var(--look-y, 0)); transition: transform 120ms ease-out; }
-.greeter .mascot-eyes { transform-origin: 32px 38px; animation: blink 5s linear 2s infinite; }
+.greeter :is(.eyes, .face) { transition: transform 200ms ease-out; }
+.greeter .eyes { transform: translate(var(--look-x, 0px), var(--look-y, 0px)); }
+.greeter .face { transform: translate(calc(var(--look-x, 0px) * 0.6), calc(var(--look-y, 0px) * 0.6)); }
+/* Inside the eyes, so that it blinks where it looks */
+.greeter .lids { transform-origin: 32px 38px; animation: blink 5s ease-in-out 2s infinite; }
+/* The light in the eyes sits at the top right, so it only has to move for left and down */
+.greeter .glint {
+  transform: translate(calc(min(0px, var(--look-x, 0px)) * 0.7), calc(max(0px, var(--look-y, 0px)) * 0.7));
+  transition: transform 200ms ease-out;
+  animation: blink-glint 5s linear 2s infinite;
+}
 .greeter .gills { transform-origin: 18px 40px; transition: transform 200ms ease-out; }
 .sign-in:has(.sign-in-button:is(:hover, :focus-visible)) .greeter .gills { transform: rotate(-12deg); }
 .greeter.sorry { animation: shake-head 600ms ease-in-out 300ms; }
@@ -185,8 +204,8 @@
 .reveal { animation: reveal 250ms ease-out backwards; }
 
 @media (prefers-reduced-motion: reduce) {
-  .looking, .reveal, .thinking-mascot, .celebrate, .celebrate .gills, .greeter.sorry, .greeter .mascot-eyes { animation: none; }
-  .greeter .pupils, .greeter .gills { transition: none; }
+  .looking :is(.eyes, .face), .reveal, .thinking-mascot, .celebrate, .celebrate .gills, .greeter.sorry, .greeter :is(.lids, .glint) { animation: none; }
+  .greeter :is(.eyes, .face, .glint, .gills) { transition: none; }
   .thinking-text { background: none; color: var(--muted); animation: none; }
 }
 

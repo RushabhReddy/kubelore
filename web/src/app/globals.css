@@ -220,3 +220,12 @@
 @media (prefers-reduced-motion: reduce) {
   .menu[open] { animation: none; }
 }
+
+/* Grows out of the name below it */
+@keyframes rise {
+  from { opacity: 0; transform: translateY(4px); }
+}
+.account-menu:popover-open { animation: rise 120ms ease-out; }
+@media (prefers-reduced-motion: reduce) {
+  .account-menu:popover-open { animation: none; }
+}

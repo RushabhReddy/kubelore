@@ -8,6 +8,7 @@ import { Icon } from "./Icon";
 import { Mascot } from "./Mascot";
 import { Message } from "./Message";
 import { Sidebar } from "./Sidebar";
+import { Wordmark } from "./Wordmark";
 
 const round = "grid size-11 place-items-center rounded-md text-muted transition-colors hover:bg-hover hover:text-ink";
 
@@ -57,9 +58,9 @@ export function Shell({ userName }: { userName?: string }) {
           <button type="button" aria-label="Open menu" onClick={() => menu.current?.showModal()} className={round}>
             <Icon name="menu" size={22} />
           </button>
-          <p className="flex items-center gap-2 text-xl font-medium tracking-tight">
-            <Mascot size={30} />
-            Kubelore
+          <p className="flex items-center gap-2">
+            <Mascot size={34} />
+            <Wordmark height={16} />
           </p>
           <button type="button" aria-label="New chat" onClick={() => newChat()} className={round}>
             <Icon name="plus" size={22} />

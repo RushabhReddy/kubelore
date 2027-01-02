@@ -15,6 +15,7 @@
   --mascot: #6a55e0;
   --mascot-deep: #43309f;
   --mascot-ink: #1f1650;
+  --wordmark: #43309f;
   --danger: #a93226;
   --success: #1a6b3c;
 }
@@ -33,6 +34,7 @@
   --on-accent: #17123d;
   --mascot: #8f7df5;
   --mascot-deep: #5a45cc;
+  --wordmark: #b3a8ff;
   --danger: #f59c90;
   --success: #7fd6a0;
 }
@@ -51,6 +53,7 @@
     --on-accent: #17123d;
     --mascot: #8f7df5;
     --mascot-deep: #5a45cc;
+    --wordmark: #b3a8ff;
     --danger: #f59c90;
     --success: #7fd6a0;
   }

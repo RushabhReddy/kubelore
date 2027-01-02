@@ -3,6 +3,7 @@
 import { useSearchParams } from "next/navigation";
 import { useEffect, useRef } from "react";
 import { Mascot } from "./Mascot";
+import { Wordmark } from "./Wordmark";
 
 /** Makes the owl look at a point on the screen. */
 function lookAt(owl: HTMLElement, x: number, y: number) {
@@ -32,11 +33,11 @@ export function SignIn() {
     <main className="sign-in grid min-h-dvh lg:grid-cols-2">
       <div className="grid place-items-center px-6 py-12 sm:px-10">
         <div className="w-full max-w-md">
-          <div className="flex items-center gap-3">
+          <div className="-ml-1.5 flex items-center gap-2.5">
             <div ref={owl} className={`greeter w-fit ${failed ? "sorry" : ""}`}>
-              <Mascot size={88} />
+              <Mascot size={84} />
             </div>
-            <p className="text-2xl font-semibold tracking-tight">Kubelore</p>
+            <Wordmark height={38} />
           </div>
           <h1 className="mt-6 text-3xl font-semibold tracking-tight text-balance sm:text-4xl">Get better at Kubernetes</h1>
           <p className="mt-3 text-lg text-muted text-pretty">

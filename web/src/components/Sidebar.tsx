@@ -8,6 +8,7 @@ import type { View } from "@/chat/path";
 import { Account } from "./Account";
 import { Icon } from "./Icon";
 import { Mascot } from "./Mascot";
+import { Wordmark } from "./Wordmark";
 
 const item = "flex min-h-11 items-center gap-2.5 rounded-md px-3 text-sm transition-colors hover:bg-hover";
 const current = "bg-hover font-medium";
@@ -57,9 +58,9 @@ export function Sidebar({ view, version, userName, onNewChat, onDeleted }: Props
 
   return (
     <div className="flex h-full flex-col bg-side">
-      <header className="flex h-14 shrink-0 items-center gap-2 border-b border-line px-5 text-xl font-medium tracking-tight">
-        <Mascot size={30} />
-        Kubelore
+      <header className="flex h-14 shrink-0 items-center gap-2 border-b border-line px-5">
+        <Mascot size={34} />
+        <Wordmark height={16} />
       </header>
       <nav aria-label="Main" className="px-2 pt-3">
         <button type="button" onClick={onNewChat} className={`w-full ${item}`}>

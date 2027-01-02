@@ -8,7 +8,7 @@ from typing import Literal
 
 from pydantic import BaseModel
 
-from kubelore import db, prompts
+from kubelore import db, interview, prompts
 from kubelore.config import config
 from kubelore.llm import NoAnswer, ask
 from kubelore.secrets import hide_secrets
@@ -28,7 +28,7 @@ PASSAGES = {
 
 
 class Plan(BaseModel):
-    kind: Literal["chat", "career", "concept", "problem", "yaml", "quiz"]
+    kind: Literal["chat", "career", "concept", "problem", "yaml", "quiz", "interview", "interview_reply", "interview_answer"]
     search: str
 
 
@@ -50,6 +50,13 @@ class Solved(BaseModel):
 
 class QuizCheck(BaseModel):
     questions: list[Solved]
+
+
+class Feedback(BaseModel):
+    gave_up: bool
+    feedback: str
+    strong_answer: str
+    follow_up: str
 
 
 def link_sources(answer: str, docs: list[dict]) -> tuple[str, list[dict]]:
@@ -111,6 +118,38 @@ def make_quiz(messages: list[dict], docs: list[dict]):
     return [{**shuffled(q), "explanation": q.explanation, "source": describe(docs[q.source - 1])} for q in good[:5]]
 
 
+def practise(plan: Plan, messages: list[dict]) -> tuple[str, str]:
+    """One step of a job interview. Returns what people see, and the question at its end for the AI to remember."""
+    asked = interview.last_asked(messages)
+    if plan.kind == "interview_reply" and asked:
+        subject, question = asked
+        last = [m["content"] for m in messages if m["role"] == "assistant"][-1]
+        is_follow_up = interview.FOLLOW_UP in last
+        current = last.split(interview.FOLLOW_UP)[-1].strip() if is_follow_up else question["question"]
+        reference = f"A checked answer to compare with{' (to the question before this one)' if is_follow_up else ''}:\n{question['answer']}"
+        said = ask(config.ANSWER_MODELS, [
+            {"role": "system", "content": prompts.INTERVIEWER.format(question=current, reference=reference)},
+            {"role": "user", "content": messages[-1]["content"]}], result=Feedback, effort="medium")
+        quote = "\n".join(f"> {line}".rstrip() for line in said.strong_answer.strip().lstrip(">").strip().split("\n"))
+        reply = f"{'No problem.' if said.gave_up else said.feedback.strip()}\n\n**How you could say it:**\n\n{quote}\n\n---\n\n"
+        # No follow-up on something they don't know yet
+        if not is_follow_up and not said.gave_up:
+            return f"{reply}**Follow-up:** {said.follow_up}", f"{interview.FOLLOW_UP} {said.follow_up}"
+        before, about = reply, plan.search if interview.questions(plan.search) else subject
+    else:
+        before, about = "", plan.search or (asked[0] if asked else "")
+
+    if not interview.questions(about):
+        ready = ", ".join(name.capitalize() for name in interview.SUBJECTS)
+        return f"I can only practise interviews about **{ready}** so far. Shall we start with that?", ""
+    new = interview.pick(about, messages)
+    if not new:
+        return f"{before}That was the last question I have about this. Well done! Name another topic to go on.", ""
+    hint = "" if asked else ("\n\nAnswer in your own words, as if you're saying it out loud. Then I'll tell you what was good and what was missing. "
+                             "Not sure? Just say so.")
+    return f"{before}**{new['question']}**{hint}", f"{interview.ASKED} {new['question']}"
+
+
 def today() -> str:
     return f"{date.today():%d %B %Y}"
 
@@ -130,7 +169,23 @@ def respond(question: str, thread_id: str, owner: str):
     db.start(thread_id, question, owner)
     yield {"type": "step", "text": "Reading your question"}
 
-    plan = ask(config.QUICK_MODELS, [{"role": "system", "content": prompts.PLAN}, *messages], result=Plan, max_tokens=1000)
+    plan = ask(config.QUICK_MODELS, [{"role": "system", "content": prompts.PLAN.format(topics=interview.topics())}, *messages], result=Plan, max_tokens=1000)
+    if plan.kind in ("interview", "interview_reply"):
+        if plan.kind == "interview_reply":
+            yield {"type": "step", "text": "Thinking about your answer"}
+        # The whole chat, so that no question comes twice
+        text, asked = practise(plan, [*db.history(thread_id, limit=500)[:-1], messages[-1]])
+        yield final(thread_id, f"{text}\n{asked}", text)
+        return
+
+    if plan.kind == "interview_answer":
+        known = "\n\n".join(f"Question: {q['question']}\nAnswer: {q['answer']}" for q in interview.closest(f"{plan.search} {question}"))
+        reference = known and f"Checked answers. If one fits the question, stay close to it. They also show the right tone.\n\n{known}"
+        reply = ask(config.ANSWER_MODELS, [{"role": "system", "content": prompts.INTERVIEW_ANSWER.format(reference=reference)}, *messages],
+                    effort="medium")
+        yield final(thread_id, reply, reply)
+        return
+
     if plan.kind in ("chat", "career"):
         # Nothing to search for. Small talk doesn't need the larger models, which have daily limits.
         models, prompt = {"chat": (config.QUICK_MODELS, prompts.CHAT), "career": (config.ANSWER_MODELS, prompts.CAREER)}[plan.kind]

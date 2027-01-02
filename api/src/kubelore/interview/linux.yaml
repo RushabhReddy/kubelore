@@ -1,0 +1,328 @@
+# Interview questions with an answer as a good candidate would say it. [Your example: ...] is for people to fill in themselves.
+commands:
+  - question: What do you use `grep` for?
+    answer: |
+      It finds lines that contain some text. I use it mostly on logs, for example `grep -i error app.log`, where `-i` ignores capitals. I also use `-r` to search a whole folder, `-n` to see line numbers, `-v` to leave lines out, and `-C 3` to see the lines around a match. That last one helps a lot, because the cause is often just above the error.
+  - question: How do you find a file when you only know part of its name?
+    answer: |
+      I'd use `find`, for example `find /etc -iname "*nginx*"`. I start in the folder where I expect it, because searching from `/` is slow. If I do need to search everything, I add `2>/dev/null` to hide the permission errors. `locate` is faster, but it uses an index that can be out of date.
+  - question: What's the difference between `find` and `grep`?
+    answer: |
+      `find` looks for files by name, size, age or owner. `grep` looks inside files for text. I often use them together: `find /var/log -name "*.log" -mtime -1 -exec grep -l "timeout" {} +` gives me the logs changed in the last day that mention a timeout.
+  - question: How do you list only the directories in a folder?
+    answer: |
+      The quickest is `ls -d */`. It skips hidden ones, so if I need those too, I use `find . -maxdepth 1 -type d`. I also prefer `find` in scripts, because reading the output of `ls` breaks on unusual names.
+  - question: How do you count the lines in a file?
+    answer: |
+      `wc -l file`. In practice I use it after another command, to count results. For example, `grep -c ERROR app.log` counts the lines with errors, and `ps aux | wc -l` gives me roughly how many processes there are.
+  - question: What's the difference between `curl` and `wget`?
+    answer: |
+      `wget` is made for downloading files: it saves to disk by default and can download a whole site. `curl` is made for talking to servers: it prints the reply, and it can send any kind of request, with headers and data. So I use `wget` or `curl -LO` to download a file, and `curl` to test an API. For a health check I'd use `curl -fsS`, because `-f` makes it fail when the server returns an error.
+  - question: How do you create a compressed archive, and how do you look inside one without extracting it?
+    answer: |
+      `tar -czf backup.tar.gz folder/` creates it. The `c` is for create, `z` is gzip, and `f` is the file name. `tar -tzf backup.tar.gz` lists what's inside, and `tar -xzf` extracts it. For a zip file, `unzip -l file.zip` shows the contents. I always list an archive before I extract it, so it doesn't overwrite something.
+  - question: How do you use the current date in a shell script?
+    answer: |
+      With `date` and a format, such as `$(date +%F)`, which gives year, month and day. I mostly use it in file names: `backup-$(date +%F-%H%M).tar.gz`. That order also sorts correctly. On servers in different countries I'd use `date -u`, so that everything is in UTC.
+  - question: What does `ls -ltr` show, and when do you use it?
+    answer: |
+      It's the detailed list, sorted by time, in reverse, so the newest files are at the bottom, right above my prompt. I use it in a log folder to see what was written last. It's one of the first things I type when something just broke.
+  - question: Which Linux commands do you use most, and for what?
+    answer: |
+      I'd group them by what I'm doing. For a slow server: `top`, `free -h` and `iostat`. For disks: `df -h` and `du -sh`. For services: `systemctl status` and `journalctl -u`. For the network: `ss -tulpn`, `curl` and `dig`. And for logs: `grep`, `tail -f` and `less`.
+
+      [Your example: the two or three you used last week, and what for]
+
+performance:
+  - question: How do you check CPU usage?
+    answer: |
+      I start with `top`. I look at the line for the CPU: `us` is the applications, `sy` is the kernel, `wa` is waiting for the disk, and `id` is idle. Then I press `1` to see each core, because one busy core can hide behind a good average. To see it over time I'd use `vmstat 1` or `sar`, if it's installed.
+  - question: How do you check memory, and how do you know if a server is really short of it?
+    answer: |
+      `free -h`, and I look at the `available` column, not `free`. Linux uses spare memory to cache files and gives it back when programs need it, so low `free` is normal. I'd worry if `available` is low, or if `vmstat 1` keeps showing numbers under `si` and `so`, because then it's constantly swapping.
+  - question: What does `top` show you?
+    answer: |
+      The top part is the whole server: how long it's been up, the load average, the number of tasks including zombies, CPU and memory. Below that are the processes, with the user, CPU, memory, state and command. I press `P` to sort by CPU and `M` to sort by memory. I compare the load with the number of cores: a load of 4 is fine on 8 cores, but not on 2.
+  - question: When would you use `top`, `htop` or `ps`?
+    answer: |
+      `top` is live and it's on nearly every server, so that's my default. `htop` is easier to read, with colours, a tree and scrolling, but it often has to be installed. `ps` is a snapshot, so I use it in scripts and when I want to filter, like `ps aux --sort=-%mem | head`.
+  - question: Load average is high, but CPU usage is low. What's happening?
+    answer: |
+      That usually tells me processes are waiting for something, not calculating. On Linux, load also counts processes stuck waiting for disk or network storage.
+
+      So first I'd run `top` and look at `wa`, which is the time spent waiting for the disk. Then I'd run `iostat -x 1` to see which disk is busy, and look for processes in the `D` state with `ps`. If it's a network drive like NFS, I'd check whether that server is responding.
+
+      [Your example: a time a server was slow, and what it turned out to be]
+  - question: Users say the server is slow. What do you do?
+    answer: |
+      First I'd ask what's slow, since when, and for whom, and what changed recently. Then I'd check the four basics: `uptime` and `top` for the CPU, `free -h` for memory, `iostat -x 1` and `df -h` for the disk, and `ss -s` for connections.
+
+      That usually shows where to look. If the server itself looks fine, the problem is probably in the application or something it depends on, like the database, so I'd go to its logs. I'd fix it with the smallest safe change, and then find out why it happened.
+
+      [Your example: a slow server you looked into]
+  - question: One process is using nearly all the CPU or memory in production. What do you do?
+    answer: |
+      I'd find it with `ps aux --sort=-%cpu | head`, or `-%mem` for memory. But I wouldn't kill it straight away. First I'd check what it is and whether it's supposed to be busy, like a backup. Then I'd look at its logs and what changed, such as a new release.
+
+      If it's hurting users, I'd save the logs first and then restart that service with `systemctl`. If a new release caused it, I'd go back to the old one. Afterwards I'd set a limit, so that one process can't take the whole server down.
+  - question: A process disappeared and there's nothing in its own log. What could have happened?
+    answer: |
+      I'd suspect the OOM killer. When Linux runs out of memory, it picks a process and kills it, and the process gets no chance to write a log. I'd check with `journalctl -k | grep -i "out of memory"`, or with `dmesg -T`.
+
+      If that's it, I'd find out whether the app has a memory leak or the server is just too small. It's the same thing you see in Kubernetes as `OOMKilled`, when a container goes over its limit.
+
+processes:
+  - question: How do you check whether a particular process is running, and get its ID?
+    answer: |
+      `pgrep -a nginx` gives me the ID and the command. If it's a service, I prefer `systemctl status nginx`, because that also shows since when it's been running and the last log lines. With `ps aux | grep nginx` you also find the `grep` itself, so I use that less.
+  - question: What's the difference between `kill`, `kill -9` and `kill -1`?
+    answer: |
+      `kill` sends signal 15, which asks the process to stop, so it can finish its work and clean up. `kill -9` ends it immediately, and the process can't do anything about it, so you can lose data. `kill -1` is the hang-up signal, and many services use it to read their settings again.
+
+      So I always try the normal one first, wait a few seconds, and only then use `-9`. And if it's a service, I use `systemctl stop`, because otherwise systemd may just start it again.
+  - question: If you kill a parent process, what happens to its children?
+    answer: |
+      They normally keep running. They become orphans, and get a new parent, usually process 1, which is systemd. It's different if systemd runs it as a service: when you stop the service, by default everything that belongs to it is stopped, including the children.
+  - question: What is a zombie process, and how do you get rid of it?
+    answer: |
+      It's a process that has finished, but its parent hasn't read the result yet, so its entry stays in the process list. It uses no CPU or memory, only a process ID. I find them with `ps aux` and look for `Z` in the state column.
+
+      You can't kill it, because it's already dead. You have to fix or restart the parent. One or two are harmless. If the number keeps growing, the parent has a bug, and you could run out of process IDs.
+  - question: An application logs "Too many open files". What does it mean, and how do you fix it?
+    answer: |
+      The process reached its limit for open files, and network connections count too. I'd look at the limit in `/proc/<pid>/limits`, and count what's open with `ls /proc/<pid>/fd | wc -l`.
+
+      If the number keeps growing, the app probably forgets to close things, and a higher limit only buys time. If it's just busy, I'd raise it. For a systemd service, that's `LimitNOFILE` in the service file, followed by `systemctl daemon-reload` and a restart. People often change `limits.conf` and wonder why nothing happens: that file is for login sessions, not for services.
+  - question: What's the difference between starting a service and enabling it?
+    answer: |
+      `systemctl start` runs it now. `systemctl enable` makes it start at boot, but doesn't start it now. `systemctl enable --now` does both. It's a classic mistake: you start a service, it works, and three months later the server reboots and the service is gone, because nobody enabled it.
+  - question: How do you restart a service safely in production?
+    answer: |
+      First I check the new configuration, for example with `nginx -t`, because a mistake there means it won't come back. If the service supports it, I use `systemctl reload`, which reads the new settings without dropping connections. Otherwise it's `systemctl restart`. Then I check `systemctl status` and the logs, and I test the app itself, because "active" doesn't always mean it works.
+  - question: A service won't start. How do you find out why?
+    answer: |
+      `systemctl status myapp` first, for the exit code and the last lines. Then `journalctl -u myapp -n 50 --no-pager` for the whole story. The usual causes are a mistake in the configuration, a port that's already in use, a missing file, or wrong permissions. For the port, `ss -tulpn` shows who has it.
+
+      If the log says nothing, I'd run the same command by hand, as the same user, and see what it prints.
+
+      [Your example: a service that wouldn't start, and why]
+  - question: How do you read the logs of a service on a modern Linux server?
+    answer: |
+      With `journalctl`. `journalctl -u nginx -f` follows one service live, `--since "1 hour ago"` limits the time, and `-p err` shows only errors. `-b -1` shows the previous boot, which is useful after a crash, if the logs are kept on disk. Some applications still write their own files in `/var/log`, so I check there too.
+
+disks:
+  - question: The disk of a production server is full. What do you do?
+    answer: |
+      First I'd run `df -h` to see which partition is full, and `df -i`, because it can also run out of inodes. Then I'd find what's using it: `du -xh / --max-depth=1 | sort -h`, and go deeper from there. It's usually logs, old backups or Docker images.
+
+      I don't delete anything before I know what it is. Old compressed logs are normally safe, and for Docker I'd look at `docker system df` first. If a log is still being written to, I empty it instead of deleting it. Once there's room again, I fix the cause: log rotation, a cleanup job, and an alert at 80%.
+
+      [Your example: a full disk you fixed, and what had filled it]
+  - question: You deleted a large log file, but the disk is still full. Why?
+    answer: |
+      Most likely a process still has the file open. Deleting only removes the name. Linux frees the space when the last process closes the file.
+
+      I'd find it with `lsof +L1`, which lists deleted files that are still open. Then I'd restart that service, or reload it if that makes it reopen its logs. On production, I'd check first whether a restart is safe.
+
+      And to stop it happening again, I'd set up log rotation, so the log never gets that big.
+  - question: Why can `df` and `du` show different numbers?
+    answer: |
+      They measure differently. `df` asks the file system how much is used. `du` walks through the files it can see and adds them up. So if `df` is higher, the usual reason is a deleted file that a process still has open. It can also be files hidden under a mount point, or folders that `du` isn't allowed to read, so I run it with `sudo`.
+  - question: How do you find which directory takes the most space in `/var`?
+    answer: |
+      `sudo du -xh /var --max-depth=1 | sort -h`. The biggest is at the bottom, and then I do the same one level deeper. `-x` keeps it on the same file system. If it's installed, `ncdu` is nicer, because you can browse through the result. It's nearly always `/var/log` or `/var/lib/docker`.
+  - question: How do you find files larger than 100 MB?
+    answer: |
+      `sudo find /var -xdev -type f -size +100M -exec ls -lh {} +`. `-xdev` keeps it from going into other disks. I look at the list first, and decide for each one. I wouldn't add `-delete` to that, because a large file could be a database.
+  - question: How do you find large files that nobody uses any more?
+    answer: |
+      I'd combine size and age: `find /data -xdev -type f -size +100M -mtime +90`. That's large files that weren't changed for about three months. There's also `-atime` for when they were last read, but many servers don't record that exactly, to save disk writes, so I don't trust it alone. Before deleting I'd ask the owner, or move them somewhere else for a while.
+  - question: What is an inode?
+    answer: |
+      It's the record Linux keeps for each file: the owner, permissions, size, times, and where the data is on the disk. The name isn't in there. That's in the directory, which connects the name to the inode. That's why one file can have two names, with a hard link. You can see the number with `ls -i`.
+  - question: There's space left on the disk, but you get "No space left on device". Why?
+    answer: |
+      I'd check `df -i`, because the server has probably run out of inodes. Every file needs one, so millions of tiny files can use them all up while there's still plenty of space.
+
+      I'd find the folder with `sudo du --inodes -x / | sort -n | tail`. It's often old sessions, a mail queue or a cache. I'd clean those up and fix whatever creates them. On ext4 you can't just add inodes later: the number is decided when the file system is created, although making it bigger adds some.
+  - question: Can you recover a deleted file?
+    answer: |
+      The real answer is the backup. If a process still has the file open, I can copy it back from `/proc/<pid>/fd/`, so I'd check that with `lsof` first. Otherwise there are tools like `extundelete` or `testdisk`, but they often fail. In that case, the most important thing is to stop writing to that disk right away. That's why I'd rather test that our backups can be restored.
+  - question: How do you see the disks, partitions and mount points of a server?
+    answer: |
+      `lsblk -f` is my favourite: it shows the disks and partitions as a tree, with the file system and where they're mounted. `df -hT` shows how full the mounted ones are. For the details of the partition table I'd use `sudo fdisk -l`.
+  - question: How do you check whether the disk is the bottleneck?
+    answer: |
+      `iostat -x 1`, and I look at two things: the wait time, `r_await` and `w_await`, and `%util`. If requests wait much longer than usual, the disk can't keep up. On fast SSDs `%util` alone can mislead, because they handle many requests at once. Then `sudo iotop` shows which process does it. In the cloud I'd also check whether we've reached the limit of that disk, for example the IOPS of an EBS volume.
+  - question: How do you add swap to a server?
+    answer: |
+      Create a file, protect it, and switch it on: `fallocate -l 2G /swapfile`, `chmod 600 /swapfile`, `mkswap /swapfile`, `swapon /swapfile`. To keep it after a reboot, I add `/swapfile none swap sw 0 0` to `/etc/fstab`. Then I check with `swapon --show`.
+
+      Swap is only a safety net. If a server uses it all the time, it needs more memory. And Kubernetes nodes traditionally run without swap.
+  - question: An application needs more disk space than its partition has. How do you give it more?
+    answer: |
+      First I'd check that it really needs it, and that it isn't just old logs. If it uses LVM and the volume group has space, I can grow it while it's running: `lvextend -r -L +20G /dev/vg0/data`. The `-r` also grows the file system.
+
+      In AWS I'd make the EBS volume larger, then grow the partition with `growpart`, and then the file system with `resize2fs` for ext4 or `xfs_growfs` for XFS. I'd take a snapshot first. And XFS can grow, but it can't shrink, so I don't make it bigger than needed.
+  - question: What's the difference between a hard link and a soft link?
+    answer: |
+      A soft link is a pointer to a path. If you delete the original, the link is broken. A hard link is a second name for the same file, so the data stays until the last name is gone. Hard links only work on the same file system, and not for directories. I nearly always use soft links, for example a `current` link that points to the latest release, so that going back just means changing the link.
+  - question: What is log rotation, and how do you set it up?
+    answer: |
+      It stops logs from filling the disk. `logrotate` renames the log, for example every day, compresses the old ones, and deletes them after a number of days. I add a file in `/etc/logrotate.d/` with settings like `daily`, `rotate 14` and `compress`, and test it with `logrotate -d`, which only shows what it would do.
+
+      One detail matters: the application has to open the new file. So you reload it in `postrotate`, or use `copytruncate` if it can't do that.
+
+users:
+  - question: What does `chmod 755` mean?
+    answer: |
+      It sets who can do what with a file. The first number is for the owner, the second is for the group, and the third is for everyone else. Read is 4, write is 2 and execute is 1. So 7 means the owner can do everything, and 5 means the others can read and run it, but not change it. I'd typically use it for scripts and folders. For a normal config file, I'd use 644, because it doesn't need to be executable.
+  - question: How do you give someone access to a file?
+    answer: |
+      I'd start with who needs it. Usually the best way is a group: I add the person to it, set the group with `chgrp`, and give the group the right with `chmod g+r`. If it's just one extra person, `setfacl -m u:asha:r file` gives access to only them. What I avoid is `chmod 777`. It "fixes" the problem by letting everybody change the file.
+  - question: How do you set up SSH login without a password?
+    answer: |
+      I create a key pair on my computer with `ssh-keygen -t ed25519`, with a passphrase, and copy the public part to the server with `ssh-copy-id user@server`. It ends up in `~/.ssh/authorized_keys`. The private key never leaves my computer.
+
+      If it still asks for a password, it's nearly always permissions: `.ssh` should be 700 and `authorized_keys` 600. Once keys work, I'd turn off password login in the SSH settings, but I keep one session open until I've tested it.
+  - question: A user can't log in to a server. How do you troubleshoot it?
+    answer: |
+      First I'd ask for the exact error, and whether it's only this person. If it's everyone, the problem is the server. If it's one person, I'd read the log while they try: `/var/log/auth.log` on Ubuntu, or `/var/log/secure` on Red Hat.
+
+      Then I'd check the account: `passwd -S` shows if it's locked, `chage -l` if it's expired, and `/etc/passwd` if the shell is `nologin`. With keys, I'd check the permissions of their `.ssh` folder. And a full disk can stop logins too.
+  - question: How do you create a user, and what do you take care of?
+    answer: |
+      `sudo useradd -m -s /bin/bash asha` creates the user with a home folder and a shell, and `passwd asha` sets a password, if they need one. On Ubuntu, `adduser` asks for everything step by step. Then I add them to the groups they need, and nothing more. When someone leaves, I lock the account first with `usermod -L` and remove their SSH keys, because a locked password doesn't stop a key.
+  - question: How do you add a user to a group?
+    answer: |
+      `sudo usermod -aG docker asha`. The `-a` is important: without it, you replace all their other groups, and someone can lose `sudo` that way. They have to log in again before it works, and then `id asha` shows it. And I'd be careful with the `docker` group, because it's practically root access.
+  - question: You gave someone sudo, but it doesn't work. Why?
+    answer: |
+      The most common reason is that they haven't logged in again since they were added to the group. Or it's the wrong group: it's `sudo` on Ubuntu and `wheel` on Red Hat. I'd check with `sudo -l -U asha`, which shows what they may do.
+
+      If there's a rule in a file, I'd check it with `visudo -c`. A file in `/etc/sudoers.d` is ignored if its name has a dot in it, and when two rules match, the last one wins.
+  - question: How do you manage admin rights securely on a server?
+    answer: |
+      Everyone gets their own account and SSH key, so we know who did what. Nobody logs in as root, so `PermitRootLogin no`. Rights go to groups, not to people, and if someone only has to restart one service, they get `sudo` for just that command. I edit those rules only with `visudo`, because it checks for mistakes, and a broken sudoers file can lock everybody out. In the cloud I'd go further and use something like AWS Session Manager, so no SSH port has to be open.
+  - question: What's in `/etc/passwd`?
+    answer: |
+      One line per user, with seven parts separated by colons: the name, an `x` for the password, the user ID, the group ID, a comment, the home folder and the shell. The password itself isn't there. Its hash is in `/etc/shadow`, which only root can read, because everyone can read `/etc/passwd`. Service accounts often have `nologin` as their shell, so nobody can log in with them.
+  - question: What permissions does a new file get, and how do you change that?
+    answer: |
+      It depends on the umask. Files start at 666 and folders at 777, and the umask takes rights away. With the common 022, a file gets 644 and a folder gets 755. With 027, others get nothing at all. I can change it for one session with `umask 027`, or for everyone in `/etc/login.defs` or the shell profile. For one shared folder I'd rather use a default ACL: `setfacl -d -m g:team:rwx folder`.
+  - question: What are setuid, setgid and the sticky bit?
+    answer: |
+      They're special permissions. With setuid, a program runs as its owner instead of as you. `passwd` uses that, because it has to change a file that only root can write. With setgid on a folder, new files get the group of that folder, which is handy for a shared team folder. And the sticky bit on a folder means that you can only delete your own files, like in `/tmp`.
+
+      Setuid is also a risk, so in a security check I'd list those programs with `find / -perm -4000 -type f`.
+
+networking:
+  - question: How do you check whether one server can reach another?
+    answer: |
+      I go step by step. `ping` shows if it's reachable, but many networks block ping, so no answer doesn't prove anything. So I test the real port: `nc -zv db01 5432`. If it says "refused", I reached the server, but nothing is listening. If it just hangs until it times out, it's usually a firewall. Then `traceroute` can show where it stops.
+  - question: How do you see which ports are open on a server, and which program uses them?
+    answer: |
+      `sudo ss -tulpn`. It shows TCP and UDP ports that are listening, with the program. I also look at the address: `127.0.0.1:5432` can only be reached from the server itself, and `0.0.0.0` from everywhere. That alone explains many "it works on the server, but not from outside" problems. After that I'd check the firewall, and in AWS the security group.
+  - question: You can't SSH into a server. How do you debug it?
+    answer: |
+      The error tells me where to start, and `ssh -v` shows how far it gets.
+
+      If it times out, it's the network: is the server on, is it the right IP, is port 22 open in the firewall or the security group? "Connection refused" means that I reach the server, but SSH isn't running there, or it's on another port. And "Permission denied" means that SSH works, but my user or key is wrong.
+
+      If I can't get in at all, I'd use the console of the cloud provider, or Session Manager on AWS, and look at the SSH service and its log from there.
+
+      [Your example: a time you couldn't get into a server]
+  - question: You can ping a server by its name, but SSH to the same name fails. Why?
+    answer: |
+      Ping tells me that the name works and the server is up, so I'd look at SSH itself. Either it isn't running, it's on another port, or a firewall allows ping but not port 22. `nc -zv server 22` shows that quickly.
+
+      I'd also check my own `~/.ssh/config`, because an entry there can send that name to another address or user. And if the server was rebuilt, SSH refuses because the host key changed. Then I make sure that's really the reason before I remove the old key.
+  - question: How do you find the IP address of a server, and how do you give it a fixed one?
+    answer: |
+      `ip a` shows the addresses, and `ip route` shows the gateway. `ip addr add` changes it right away, but that's gone after a reboot. To keep it, I use netplan on Ubuntu, or `nmcli` on Red Hat. I like `netplan try`, because it goes back by itself if I lock myself out. In the cloud I don't set it on the server at all: there it's assigned by the network, for example in AWS.
+  - question: What's the difference between `scp` and `rsync`?
+    answer: |
+      `scp` simply copies everything. `rsync` only sends what has changed, and it can continue after an interruption, so it's much better for large folders and for backups. I normally use `rsync -avz`. I'm careful with `--delete`, because it removes files on the other side, so I run it with `--dry-run` first. And the slash at the end of the source matters: with it, you copy what's in the folder, without it, the folder itself.
+  - question: A server can reach an IP address, but not a name. What do you check?
+    answer: |
+      Then it's DNS. I'd run `dig example.com` and see whether I get an answer, and from which DNS server. Then `dig @8.8.8.8 example.com`: if that works, our own DNS server is the problem. I'd look at `/etc/resolv.conf` for the server it uses, or `resolvectl status` on Ubuntu, and at `/etc/hosts` for an old entry.
+
+      And `getent hosts example.com` is useful, because it looks the name up the way applications do, while `dig` goes straight to DNS.
+
+scheduling:
+  - question: How do you schedule a task with cron, and what do the five fields mean?
+    answer: |
+      `crontab -e` opens my list. Each line has five fields and a command: minute, hour, day of the month, month, and day of the week. So `30 2 * * 1 /opt/backup.sh` runs every Monday at 2:30 at night. `crontab -l` shows the list. I always use full paths and write the output to a log, otherwise you don't notice when it fails.
+  - question: How do you run a job every 15 minutes?
+    answer: |
+      `*/15 * * * * /opt/scripts/check.sh >> /var/log/check.log 2>&1`. The `*/15` means every 15 minutes, and the last part also saves the errors. If the job could take longer than 15 minutes, I'd put `flock -n /tmp/check.lock` in front of the script, so two of them never run at the same time.
+  - question: A script works when you run it, but not from cron. Why?
+    answer: |
+      It's nearly always the environment. Cron has a very short `PATH` and doesn't load your profile, so commands or variables are missing. So I use full paths and set what the script needs.
+
+      To debug it, I'd first check in the log that cron started it at all, then save its output with `>> /tmp/job.log 2>&1`. Other causes are a script that isn't executable, the wrong user, or a `%` in the command, which has a special meaning in cron and needs a backslash.
+
+      [Your example: a job that didn't run, and why]
+  - question: Where do you find the logs of cron?
+    answer: |
+      On Ubuntu with `journalctl -u cron` or `grep CRON /var/log/syslog`. On Red Hat it's `journalctl -u crond` or `/var/log/cron`. They only show that the job was started, not whether it worked. That's why I save the output of each job myself. For important jobs I want an alert when they don't run, because a backup that silently stopped is the worst kind of surprise.
+
+system:
+  - question: A server doesn't boot after someone changed `/etc/fstab`. How do you recover it?
+    answer: |
+      It usually stops in emergency mode, because it can't mount something. I'd log in on the console, make the disk writable with `mount -o remount,rw /`, and fix the wrong line, or put a `#` in front of it. Then I check with `findmnt --verify` and `mount -a`, and only then reboot.
+
+      On a cloud server without a working console, I'd attach the disk to another server and fix the file there. To prevent it, I use the UUID instead of the device name, add `nofail` for disks that aren't essential, and always run `mount -a` after a change.
+  - question: How do you upgrade a server to a new version of Linux?
+    answer: |
+      The safest way is often not to upgrade it, but to build a new server with the new version, test the app on it, and switch over. Then going back is easy.
+
+      If it has to be the same server, I read the release notes, take a backup or snapshot that I've tested, and try it on a test server first. On Ubuntu it's all updates first and then `do-release-upgrade`. On Red Hat it's `leapp`. I'd do it in an agreed time window, and then check the services, the logs and the app.
+  - question: How do you upgrade RHEL 7 to RHEL 8 in place?
+    answer: |
+      With `leapp`. First a backup or snapshot, and bring the server to the last version, 7.9, with all updates. Then `leapp preupgrade`. It changes nothing, but writes a report to `/var/log/leapp/leapp-report.txt` with what would block the upgrade, like old drivers or settings. That report is the real work.
+
+      When it's clean, I run `leapp upgrade` and reboot. The upgrade happens during that reboot. Afterwards I check the version, the services and the packages that are left from version 7.
+
+      [Your example: an upgrade you did, or say honestly that you've only practised it]
+  - question: How do you check which updates are installed on a server?
+    answer: |
+      On Red Hat, `rpm -qa --last | head` shows the newest packages, and `dnf history` shows what was changed and when. On Ubuntu I read `/var/log/apt/history.log`. To see what's still missing, I'd use `apt list --upgradable` or `dnf check-update`. I also check if it needs a restart, because a new kernel only works after a reboot. With many servers, I'd use a tool for it, like Ansible or AWS Systems Manager.
+  - question: Which Linux systems have you worked with?
+    answer: |
+      [Your example: name the ones you really used, with the version, and what ran on them]
+
+      A good way to finish is: "I'm most at home in one of them, but the ideas are the same. What changes is mostly the package manager, `apt` or `dnf`, and where some files are." If you want to know the version of a server, it's `cat /etc/os-release`, and `uname -r` for the kernel.
+  - question: How would you rate yourself in Linux, from 1 to 10?
+    answer: |
+      I'd say a 7. I'm comfortable with the daily work: services, logs, disks, permissions, networking and finding out why something is slow. I'm still learning the deeper parts, like tuning the kernel. And when I don't know something, I know how to find out without breaking production.
+
+      [Your example: one problem you solved that proves it, and one thing you're learning now]
+
+files:
+  - question: How do you remove all lines that contain a word from a file?
+    answer: |
+      `sed -i.bak '/word/d' file`. The `d` deletes the lines that match, and `-i.bak` changes the file but keeps a copy of the old one. Before that I run `grep word file`, so I see exactly which lines will go.
+  - question: How do you find files that changed in the last 10 minutes, or in the last 7 days?
+    answer: |
+      `find /etc -type f -mmin -10` for minutes, and `-mtime -7` for days. The minus means "less than". I use that when something suddenly stopped working: what changed in `/etc` today? That often gives the answer faster than reading logs.
+  - question: How do you delete files that are older than 10 days?
+    answer: |
+      First without deleting: `find /backup -type f -name "*.gz" -mtime +10`. If the list is right, I add `-delete` at the very end. The order matters: if `-delete` comes first, it deletes everything before it looks at the age. I also always give the full path and a name pattern, in case the script runs in the wrong folder.
+
+packages:
+  - question: What's the difference between `apt remove` and `apt purge`?
+    answer: |
+      `remove` deletes the program but keeps its settings in `/etc`, so they're still there if you install it again. `purge` deletes those too. Neither deletes settings in people's home folders. Afterwards I run `apt autoremove` for packages that nothing needs any more, but I read the list before I say yes.
+  - question: What's the difference between `apt` and `yum`?
+    answer: |
+      They do the same job for different families. `apt` is for Debian and Ubuntu, with `.deb` packages. `yum` is for Red Hat and similar systems, with `.rpm` packages, and newer versions use `dnf` instead. In daily use, `apt` needs `apt update` first to refresh its list, and `yum` does that by itself. And `yum` has a history, so `yum history undo` can often take back an installation.
+  - question: How do you install a specific version of a package, and keep it there?
+    answer: |
+      I look at which versions there are: `apt list -a nginx`, or `dnf list --showduplicates nginx`. Then `apt install nginx=<version>` or `dnf install nginx-<version>`. To stop updates from changing it, I use `apt-mark hold nginx`, or the `versionlock` plugin of `dnf`. I'd do that for things like Kubernetes packages, where you only upgrade on purpose. But someone has to remember it, because a held package gets no security fixes either.
+  - question: An update broke something. How do you go back to the older version of the package?
+    answer: |
+      On Red Hat, `dnf downgrade nginx`, or `dnf history undo` for the whole update. On Ubuntu, `apt install nginx=<old version> --allow-downgrades`. It only works if the old version is still in the repository. I'd keep it on that version until the real problem is solved, and check that the old version can still read its data, because databases often can't.
+  - question: How do you add an external package repository safely?
+    answer: |
+      I only use the official one of that product. On Ubuntu I save its key in `/etc/apt/keyrings`, and add a file in `/etc/apt/sources.list.d` with `signed-by`, so that this key is only trusted for this repository. Then `apt update`. On Red Hat it's a file in `/etc/yum.repos.d`, with `gpgcheck=1`. I wouldn't turn off the signature check to get rid of an error, because that check proves where the package comes from.

@@ -13,6 +13,8 @@ It looks things up in these sources, and links to the ones it used:
 ## What's in it
 
 - **Chat** that explains, finds problems and writes checked YAML. Chats are saved, and you can search and delete them.
+- **Interview practice:** it asks a question, compares your answer with a checked one, and asks a follow-up. So far with 78
+  questions about Linux, in [`linux.yaml`](api/src/kubelore/interview/linux.yaml).
 - **Login** with GitHub, so everyone has their own chats and daily limit. It's optional on your own computer.
 
 ## How it works

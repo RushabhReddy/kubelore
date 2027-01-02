@@ -14,6 +14,8 @@
   --on-accent: #ffffff;
   --mascot: #7c68e8;
   --mascot-gills: #d9539b;
+  --mascot-veins: #b83a7d;
+  --mascot-hands: #6450d0;
   --mascot-ink: #1f1650;
   --wordmark: #43309f;
   --danger: #a93226;
@@ -34,6 +36,8 @@
   --on-accent: #17123d;
   --mascot: #9d8cf7;
   --mascot-gills: #f08bc0;
+  --mascot-veins: #d9639f;
+  --mascot-hands: #7f6be6;
   --wordmark: #b3a8ff;
   --danger: #f59c90;
   --success: #7fd6a0;
@@ -53,6 +57,8 @@
     --on-accent: #17123d;
     --mascot: #9d8cf7;
     --mascot-gills: #f08bc0;
+    --mascot-veins: #d9639f;
+    --mascot-hands: #7f6be6;
     --wordmark: #b3a8ff;
     --danger: #f59c90;
     --success: #7fd6a0;
@@ -146,7 +152,7 @@
   40%, 80% { transform: rotate(7deg); }
 }
 .greeter .pupils { transform: translate(var(--look-x, 0), var(--look-y, 0)); transition: transform 120ms ease-out; }
-.greeter .mascot-eyes { transform-origin: 32px 37px; animation: blink 5s linear 2s infinite; }
+.greeter .mascot-eyes { transform-origin: 32px 38px; animation: blink 5s linear 2s infinite; }
 .greeter .gills { transform-origin: 18px 40px; transition: transform 200ms ease-out; }
 .sign-in:has(.sign-in-button:is(:hover, :focus-visible)) .greeter .gills { transform: rotate(-12deg); }
 .greeter.sorry { animation: shake-head 600ms ease-in-out 300ms; }

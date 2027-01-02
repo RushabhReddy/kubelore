@@ -13,7 +13,7 @@ function lookAt(mascot: HTMLElement, x: number, y: number) {
   mascot.style.setProperty("--look-y", `${dy * reach}px`);
 }
 
-/** The axolotl, sitting on the top edge of the box around it. Its eyes follow the mouse. */
+/** The axolotl, looking over the top edge of the box around it. Its eyes follow the mouse. */
 export function Greeter({ size, className = "" }: { size: number; className?: string }) {
   const mascot = useRef<HTMLDivElement>(null);
 
@@ -29,7 +29,7 @@ export function Greeter({ size, className = "" }: { size: number; className?: st
   return (
     // The drawing has some empty space below the head
     <div ref={mascot} style={{ marginBottom: -size / 8 }} className={`greeter pointer-events-none absolute bottom-full ${className}`}>
-      <Mascot size={size} />
+      <Mascot size={size} hands />
     </div>
   );
 }

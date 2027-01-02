@@ -5,13 +5,14 @@ import { useEffect, useState } from "react";
 import { deleteChat, listChats } from "@/chat/client";
 import type { ChatInfo } from "@/chat/types";
 import type { View } from "@/chat/path";
+import { groupByDay } from "@/chat/when";
 import { Account } from "./Account";
 import { Icon } from "./Icon";
 import { Mascot } from "./Mascot";
 import { Wordmark } from "./Wordmark";
 
-const item = "flex min-h-11 items-center gap-2.5 rounded-md px-3 text-sm transition-colors hover:bg-hover";
-const current = "bg-hover font-medium";
+// Easy to hit with a finger, and more chats on the screen with a mouse
+const row = "min-h-11 pointer-fine:min-h-9";
 
 type Props = {
   view: View;
@@ -62,58 +63,68 @@ export function Sidebar({ view, version, userName, onNewChat, onDeleted }: Props
         <Mascot size={34} />
         <Wordmark height={16} />
       </header>
-      <nav aria-label="Main" className="px-2 pt-2">
-        <button type="button" onClick={onNewChat} className={`w-full font-medium ${item}`}>
+      <div className="space-y-1 px-2 pt-2 pb-3">
+        <button
+          type="button"
+          onClick={onNewChat}
+          className="flex min-h-11 w-full items-center gap-2.5 rounded-lg border border-line bg-surface px-3 text-sm font-medium shadow-xs transition-colors hover:bg-hover"
+        >
           <span className="text-accent"><Icon name="plus" /></span>
           New chat
         </button>
-      </nav>
-      <search className="mt-2 px-2">
-        <input
-          type="search"
-          maxLength={100}
-          value={words}
-          onChange={(e) => setWords(e.target.value)}
-          aria-label="Search chats"
-          placeholder="Search chats"
-          className="min-h-11 w-full rounded-md border border-field bg-surface px-3 text-base outline-none placeholder:text-muted focus:border-accent focus:ring-1 focus:ring-accent sm:text-sm"
-        />
-      </search>
-      <nav aria-label="Chats" className="mt-3 min-h-0 flex-1 overflow-y-auto px-2 pb-4">
-        {error && <p role="alert" className="px-3 py-2 text-sm text-danger">{error}</p>}
+        <search className={`flex items-center gap-2.5 rounded-lg border border-transparent px-3 text-muted transition-colors focus-within:border-accent focus-within:bg-surface hover:not-focus-within:bg-hover ${row}`}>
+          <Icon name="search" />
+          <input
+            type="search"
+            maxLength={100}
+            value={words}
+            onChange={(e) => setWords(e.target.value)}
+            aria-label="Search chats"
+            placeholder="Search chats"
+            className="min-w-0 flex-1 self-stretch bg-transparent text-base text-ink outline-none placeholder:text-muted sm:text-sm"
+          />
+        </search>
+      </div>
+      <nav aria-label="Chats" className="min-h-0 flex-1 overflow-y-auto border-t border-line px-2 pb-4">
+        {error && <p role="alert" className="px-3 pt-4 text-sm text-danger">{error}</p>}
         {chats?.length === 0 && !error && (
-          <p className="px-3 py-2 text-sm text-muted">{words ? "No chats found." : "Your chats will appear here."}</p>
+          <p className="px-3 pt-4 text-sm text-muted">{words ? "No chats found." : "Your chats will appear here."}</p>
         )}
-        <ul>
-          {chats?.map((chat) =>
-            asking === chat.id ? (
-              <li key={chat.id} className="flex min-h-11 items-center gap-1 rounded-md bg-surface pl-3 text-sm">
-                <span className="flex-1">Delete chat?</span>
-                <button type="button" autoFocus onClick={() => setAsking("")} className="min-h-11 rounded-md px-2 text-muted hover:text-ink">Cancel</button>
-                <button type="button" onClick={() => remove(chat.id)} className="min-h-11 rounded-md px-3 font-medium text-danger">Delete</button>
-              </li>
-            ) : (
-              <li key={chat.id} className={`group flex items-center rounded-md transition-colors hover:bg-hover ${open === chat.id ? current : ""}`}>
-                <Link
-                  href={`/c/${chat.id}`}
-                  title={chat.title}
-                  aria-current={open === chat.id ? "page" : undefined}
-                  className="flex min-h-11 min-w-0 flex-1 items-center px-3 text-sm"
-                >
-                  <span className="truncate">{chat.title}</span>
-                </Link>
-                <button
-                  type="button"
-                  aria-label={`Delete chat: ${chat.title}`}
-                  onClick={() => setAsking(chat.id)}
-                  className="grid size-11 shrink-0 place-items-center overflow-hidden text-muted hover:text-ink [@media(hover:hover)]:not-focus-visible:not-group-hover:w-0"
-                >
-                  <Icon name="bin" size={16} />
-                </button>
-              </li>
-            ),
-          )}
-        </ul>
+        {groupByDay(chats ?? []).map((group) => (
+          <section key={group.name} aria-label={group.name}>
+            <h2 className="px-3 pt-4 pb-1.5 text-xs font-medium text-muted">{group.name}</h2>
+            <ul>
+              {group.chats.map((chat) =>
+                asking === chat.id ? (
+                  <li key={chat.id} className={`flex items-center gap-1 rounded-lg bg-surface pl-3 text-sm ${row}`}>
+                    <span className="flex-1">Delete chat?</span>
+                    <button type="button" autoFocus onClick={() => setAsking("")} className={`rounded-md px-2 text-muted hover:text-ink ${row}`}>Cancel</button>
+                    <button type="button" onClick={() => remove(chat.id)} className={`rounded-md px-3 font-medium text-danger ${row}`}>Delete</button>
+                  </li>
+                ) : (
+                  <li key={chat.id} className={`group flex items-center rounded-lg transition-colors ${open === chat.id ? "bg-selected font-medium" : "hover:bg-hover"}`}>
+                    <Link
+                      href={`/c/${chat.id}`}
+                      title={chat.title}
+                      aria-current={open === chat.id ? "page" : undefined}
+                      className={`flex min-w-0 flex-1 items-center rounded-lg px-3 text-sm ${row}`}
+                    >
+                      <span className="truncate">{chat.title}</span>
+                    </Link>
+                    <button
+                      type="button"
+                      aria-label={`Delete chat: ${chat.title}`}
+                      onClick={() => setAsking(chat.id)}
+                      className={`grid w-11 shrink-0 place-items-center overflow-hidden rounded-lg text-muted pointer-fine:w-9 hover:text-ink [@media(hover:hover)]:not-focus-visible:not-group-hover:w-0 ${row}`}
+                    >
+                      <Icon name="bin" size={16} />
+                    </button>
+                  </li>
+                ),
+              )}
+            </ul>
+          </section>
+        ))}
       </nav>
       {userName && <Account name={userName} />}
     </div>

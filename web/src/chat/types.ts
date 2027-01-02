@@ -42,4 +42,4 @@ export type Turn = {
   restored?: boolean;
 };
 
-export type ChatInfo = { id: string; title: string };
+export type ChatInfo = { id: string; title: string; updated_at: string };

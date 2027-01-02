@@ -6,6 +6,7 @@
   --surface: #ffffff; /* panels and boxes */
   --side: #f7f7f9; /* the menu */
   --hover: #eeeef3;
+  --selected: #e6e2fa; /* the open chat */
   --line: #e4e4ea;
   --field: #85879a; /* input borders: at least 3:1 against the background */
   --ink: #17181f;
@@ -28,6 +29,7 @@
   --bg: #131419;
   --surface: #1c1d24;
   --hover: #282a33;
+  --selected: #322e52;
   --line: #30323d;
   --field: #747787;
   --ink: #ececf1;
@@ -49,6 +51,7 @@
     --side: #191a20;
     --surface: #1c1d24;
     --hover: #282a33;
+    --selected: #322e52;
     --line: #30323d;
     --field: #747787;
     --ink: #ececf1;
@@ -70,6 +73,7 @@
   --color-side: var(--side);
   --color-surface: var(--surface);
   --color-hover: var(--hover);
+  --color-selected: var(--selected);
   --color-line: var(--line);
   --color-field: var(--field);
   --color-ink: var(--ink);

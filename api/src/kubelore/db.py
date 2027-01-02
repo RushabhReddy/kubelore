@@ -136,7 +136,7 @@ def save(thread_id: str, answer: str, result: dict) -> str:
 def chats(owner: str, words: str = "") -> list[dict]:
     with pool.connection() as connection:
         return connection.execute(
-            "SELECT id, title FROM chats WHERE owner = %(owner)s AND (%(words)s = '' "
+            "SELECT id, title, updated_at FROM chats WHERE owner = %(owner)s AND (%(words)s = '' "
             "OR strpos(lower(title), lower(%(words)s)) > 0 OR EXISTS (SELECT FROM messages WHERE thread_id = chats.id "
             "AND strpos(lower(content), lower(%(words)s)) > 0)) ORDER BY updated_at DESC LIMIT 200",
             {"owner": owner, "words": words}).fetchall()

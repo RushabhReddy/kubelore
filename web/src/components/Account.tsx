@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { deleteAccount, signOut } from "@/chat/client";
 import { Icon } from "./Icon";
 
@@ -15,6 +15,11 @@ export function Account({ name }: { name: string }) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
+  // The safe choice, so that Enter doesn't delete anything
+  useEffect(() => {
+    if (asking) safe.current?.focus();
+  }, [asking]);
+
   async function run(action: () => Promise<void>) {
     setBusy(true);
     setError("");
@@ -28,20 +33,17 @@ export function Account({ name }: { name: string }) {
   }
 
   return (
-    <footer className="flex shrink-0 items-center gap-1 border-t border-line p-1.5 pl-2">
+    <footer className="shrink-0 border-t border-line p-2">
       <button
         type="button"
         title={name}
-        aria-label={`Account: ${name}`}
         aria-haspopup="dialog"
         onClick={() => (setError(""), setAsking(false), dialog.current?.showModal())}
-        className={`flex min-w-0 flex-1 items-center gap-2.5 hover:bg-hover ${button}`}
+        className="flex min-h-11 w-full items-center gap-2.5 rounded-lg px-3 text-left text-sm transition-colors hover:bg-hover"
       >
-        <Icon name="user" />
-        <span className="truncate">{name}</span>
-      </button>
-      <button type="button" disabled={busy} onClick={() => run(signOut)} className={`shrink-0 text-muted hover:bg-hover hover:text-ink ${button}`}>
-        Sign out
+        <span aria-hidden="true" className="grid size-7 shrink-0 place-items-center rounded-full bg-selected text-xs font-semibold text-accent uppercase">{[...name][0]}</span>
+        <span className="min-w-0 flex-1 truncate"><span className="sr-only">Account: </span>{name}</span>
+        <span className="text-muted"><Icon name="more" size={16} /></span>
       </button>
       <dialog
         ref={dialog}
@@ -58,22 +60,30 @@ export function Account({ name }: { name: string }) {
           </p>
           {error && <p role="alert" className="mt-4 text-sm text-danger">{error}</p>}
           <div className="mt-6 flex flex-wrap justify-end gap-2">
-            <button ref={safe} type="button" onClick={() => dialog.current?.close()} className={`border border-line hover:bg-hover ${button}`}>
-              {asking ? "Keep my account" : "Close"}
-            </button>
             {asking ? (
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => run(deleteAccount)}
-                className={`bg-danger font-medium text-bg hover:opacity-90 disabled:opacity-60 ${button}`}
-              >
-                {busy ? "Deleting…" : "Delete everything"}
-              </button>
+              <>
+                <button ref={safe} type="button" onClick={() => dialog.current?.close()} className={`border border-line hover:bg-hover ${button}`}>
+                  Keep my account
+                </button>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => run(deleteAccount)}
+                  className={`bg-danger font-medium text-bg hover:opacity-90 disabled:opacity-60 ${button}`}
+                >
+                  {busy ? "Deleting…" : "Delete everything"}
+                </button>
+              </>
             ) : (
-              <button type="button" onClick={() => (setAsking(true), safe.current?.focus())} className={`text-danger hover:bg-hover ${button}`}>
-                Delete my account
-              </button>
+              <>
+                <button type="button" onClick={() => setAsking(true)} className={`mr-auto -ml-3 text-danger hover:bg-hover ${button}`}>
+                  Delete my account
+                </button>
+                <button type="button" onClick={() => dialog.current?.close()} className={`hover:bg-hover ${button}`}>Close</button>
+                <button type="button" autoFocus disabled={busy} onClick={() => run(signOut)} className={`border border-line font-medium hover:bg-hover ${button}`}>
+                  Sign out
+                </button>
+              </>
             )}
           </div>
         </div>
